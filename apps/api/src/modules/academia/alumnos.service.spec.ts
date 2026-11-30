@@ -27,6 +27,10 @@ describe('AlumnosService', () => {
         categoria: 'Sub-12 Avanzado',
         encargadoNombre: 'Ana',
         encargadoTelefono: '50255551234',
+        encargadoParentesco: 'Madre',
+        contactoEmergenciaNombre: 'Pedro Garcia',
+        contactoEmergenciaTelefono: '50255554321',
+        autorizaParticipacion: true,
       });
 
       expect(prisma.alumno.create).toHaveBeenCalledWith(
@@ -56,9 +60,43 @@ describe('AlumnosService', () => {
           fechaNacimiento: '2016-04-12',
           encargadoNombre: 'Ana',
           encargadoTelefono: '50255551234',
+          encargadoParentesco: 'Madre',
+          contactoEmergenciaNombre: 'Pedro Garcia',
+          contactoEmergenciaTelefono: '50255554321',
+          autorizaParticipacion: true,
         }),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.alumno.create).not.toHaveBeenCalled();
+    });
+
+    it('persiste los campos de inscripcion (emergencia, salud, autorizaciones)', async () => {
+      await service.crear({
+        nombres: 'Mateo',
+        apellidos: 'Garcia',
+        fechaNacimiento: '2016-04-12',
+        encargadoNombre: 'Ana',
+        encargadoTelefono: '50255551234',
+        encargadoParentesco: 'Madre',
+        contactoEmergenciaNombre: 'Pedro Garcia',
+        contactoEmergenciaTelefono: '50255554321',
+        personasAutorizadasRecoger: [{ nombre: 'Juan Perez', parentesco: 'Tio' }],
+        tieneCondicionSalud: true,
+        condicionSaludDetalle: 'Asma leve',
+        autorizaFotos: false,
+        autorizaParticipacion: true,
+      } as any);
+
+      const dataCreada = prisma.alumno.create.mock.calls[0][0].data;
+      expect(dataCreada).toMatchObject({
+        encargadoParentesco: 'Madre',
+        contactoEmergenciaNombre: 'Pedro Garcia',
+        contactoEmergenciaTelefono: '50255554321',
+        personasAutorizadasRecoger: [{ nombre: 'Juan Perez', parentesco: 'Tio' }],
+        tieneCondicionSalud: true,
+        condicionSaludDetalle: 'Asma leve',
+        autorizaFotos: false,
+        autorizaParticipacion: true,
+      });
     });
   });
 

@@ -356,6 +356,21 @@ model Alumno {
   categoria         String        // ej. "Sub-10" — sugerida por edad, editable
   encargadoNombre   String
   encargadoTelefono String
+  // Nullable pese a ser requeridos en CrearAlumnoDto: evita romper filas
+  // existentes al migrar (mismo patron que Cliente.dpi). Quedan en blanco en
+  // alumnos creados antes de esta migracion hasta la proxima edicion.
+  encargadoParentesco        String?
+  contactoEmergenciaNombre   String?
+  contactoEmergenciaTelefono String?
+  // Lista de { nombre, parentesco } de personas autorizadas para recoger al alumno.
+  personasAutorizadasRecoger Json     @default("[]")
+  tieneCondicionSalud        Boolean  @default(false)
+  condicionSaludDetalle      String?
+  medicamentosPlanApoyo      String?
+  // null = sin respuesta, true = autoriza, false = no autoriza (opcional, no condiciona inscripcion).
+  autorizaFotos              Boolean?
+  // Debe ser true para registrar un alumno nuevo (ver @Equals(true) en CrearAlumnoDto).
+  autorizaParticipacion      Boolean  @default(false)
   activo            Boolean       @default(true)
   mensualidades     AcademiaMensualidad[]
   asistencias       Asistencia[]

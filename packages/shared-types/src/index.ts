@@ -344,6 +344,11 @@ export interface PosicionDTO {
 
 // ---------- Academia (Fase 4) ----------
 
+export interface PersonaAutorizadaDTO {
+  nombre: string;
+  parentesco: string;
+}
+
 export interface AlumnoDTO {
   id: string;
   nombres: string;
@@ -352,6 +357,15 @@ export interface AlumnoDTO {
   categoria: string;
   encargadoNombre: string;
   encargadoTelefono: string;
+  encargadoParentesco: string | null;
+  contactoEmergenciaNombre: string | null;
+  contactoEmergenciaTelefono: string | null;
+  personasAutorizadasRecoger: PersonaAutorizadaDTO[];
+  tieneCondicionSalud: boolean;
+  condicionSaludDetalle: string | null;
+  medicamentosPlanApoyo: string | null;
+  autorizaFotos: boolean | null;
+  autorizaParticipacion: boolean;
   activo: boolean;
   creadoEn: string;
 }

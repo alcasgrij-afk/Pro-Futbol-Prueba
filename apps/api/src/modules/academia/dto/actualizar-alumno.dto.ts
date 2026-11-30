@@ -1,5 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsArray, IsBoolean, IsDateString, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+import { PersonaAutorizadaDto } from './crear-alumno.dto';
 
 export class ActualizarAlumnoDto {
   @ApiProperty({ example: 'Mateo Andres', required: false })
@@ -35,4 +37,54 @@ export class ActualizarAlumnoDto {
   @IsString()
   @MinLength(8)
   encargadoTelefono?: string;
+
+  @ApiPropertyOptional({ example: 'Madre' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  encargadoParentesco?: string;
+
+  @ApiPropertyOptional({ example: 'Pedro Garcia' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  contactoEmergenciaNombre?: string;
+
+  @ApiPropertyOptional({ example: '+502 5555 4321' })
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  contactoEmergenciaTelefono?: string;
+
+  @ApiPropertyOptional({ type: [PersonaAutorizadaDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PersonaAutorizadaDto)
+  personasAutorizadasRecoger?: PersonaAutorizadaDto[];
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  tieneCondicionSalud?: boolean;
+
+  @ApiPropertyOptional({ example: 'Asma leve, usa inhalador si hace falta.' })
+  @IsOptional()
+  @IsString()
+  condicionSaludDetalle?: string;
+
+  @ApiPropertyOptional({ example: 'Sin medicamentos.' })
+  @IsOptional()
+  @IsString()
+  medicamentosPlanApoyo?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  autorizaFotos?: boolean;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  autorizaParticipacion?: boolean;
 }

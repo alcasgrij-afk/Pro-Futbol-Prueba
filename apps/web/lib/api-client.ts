@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -313,7 +313,23 @@ export const api = {
     return request<AlumnoDTO[]>(`/academia/alumnos?${params.toString()}`);
   },
 
-  crearAlumno: (datos: { nombres: string; apellidos: string; fechaNacimiento: string; categoria?: string; encargadoNombre: string; encargadoTelefono: string }) => {
+  crearAlumno: (datos: {
+    nombres: string;
+    apellidos: string;
+    fechaNacimiento: string;
+    categoria?: string;
+    encargadoNombre: string;
+    encargadoTelefono: string;
+    encargadoParentesco: string;
+    contactoEmergenciaNombre: string;
+    contactoEmergenciaTelefono: string;
+    personasAutorizadasRecoger?: PersonaAutorizadaDTO[];
+    tieneCondicionSalud?: boolean;
+    condicionSaludDetalle?: string;
+    medicamentosPlanApoyo?: string;
+    autorizaFotos?: boolean | null;
+    autorizaParticipacion: boolean;
+  }) => {
     const body = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== '' && v != null));
     return request<AlumnoDTO>('/academia/alumnos', { method: 'POST', body: JSON.stringify(body) });
   },
@@ -322,7 +338,23 @@ export const api = {
 
   actualizarAlumno: (
     id: string,
-    datos: { nombres?: string; apellidos?: string; fechaNacimiento?: string; categoria?: string; encargadoNombre?: string; encargadoTelefono?: string },
+    datos: {
+      nombres?: string;
+      apellidos?: string;
+      fechaNacimiento?: string;
+      categoria?: string;
+      encargadoNombre?: string;
+      encargadoTelefono?: string;
+      encargadoParentesco?: string;
+      contactoEmergenciaNombre?: string;
+      contactoEmergenciaTelefono?: string;
+      personasAutorizadasRecoger?: PersonaAutorizadaDTO[];
+      tieneCondicionSalud?: boolean;
+      condicionSaludDetalle?: string;
+      medicamentosPlanApoyo?: string;
+      autorizaFotos?: boolean | null;
+      autorizaParticipacion?: boolean;
+    },
   ) => {
     const body = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== '' && v != null));
     return request<AlumnoDTO>(`/academia/alumnos/${id}`, { method: 'PATCH', body: JSON.stringify(body) });

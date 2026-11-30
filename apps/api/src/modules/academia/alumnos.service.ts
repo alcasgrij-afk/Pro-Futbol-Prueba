@@ -1,8 +1,15 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CrearAlumnoDto } from './dto/crear-alumno.dto';
+import { CrearAlumnoDto, PersonaAutorizadaDto } from './dto/crear-alumno.dto';
 import { ActualizarAlumnoDto } from './dto/actualizar-alumno.dto';
 import { sugerirCategoriaPorFechaNacimiento } from './categoria.util';
+
+// Prisma.Json no acepta directamente instancias de clase (class-validator) aunque
+// su forma coincida; se convierten a objetos planos antes de guardarlas.
+function aJson(personas: PersonaAutorizadaDto[]): Prisma.InputJsonValue {
+  return personas.map((p) => ({ nombre: p.nombre, parentesco: p.parentesco }));
+}
 
 @Injectable()
 export class AlumnosService {
@@ -28,6 +35,15 @@ export class AlumnosService {
         categoria,
         encargadoNombre: dto.encargadoNombre,
         encargadoTelefono: dto.encargadoTelefono,
+        encargadoParentesco: dto.encargadoParentesco,
+        contactoEmergenciaNombre: dto.contactoEmergenciaNombre,
+        contactoEmergenciaTelefono: dto.contactoEmergenciaTelefono,
+        personasAutorizadasRecoger: aJson(dto.personasAutorizadasRecoger ?? []),
+        tieneCondicionSalud: dto.tieneCondicionSalud ?? false,
+        condicionSaludDetalle: dto.condicionSaludDetalle,
+        medicamentosPlanApoyo: dto.medicamentosPlanApoyo,
+        autorizaFotos: dto.autorizaFotos,
+        autorizaParticipacion: dto.autorizaParticipacion,
       },
     });
   }
@@ -64,6 +80,15 @@ export class AlumnosService {
         ...(dto.categoria !== undefined ? { categoria: dto.categoria } : {}),
         ...(dto.encargadoNombre !== undefined ? { encargadoNombre: dto.encargadoNombre } : {}),
         ...(dto.encargadoTelefono !== undefined ? { encargadoTelefono: dto.encargadoTelefono } : {}),
+        ...(dto.encargadoParentesco !== undefined ? { encargadoParentesco: dto.encargadoParentesco } : {}),
+        ...(dto.contactoEmergenciaNombre !== undefined ? { contactoEmergenciaNombre: dto.contactoEmergenciaNombre } : {}),
+        ...(dto.contactoEmergenciaTelefono !== undefined ? { contactoEmergenciaTelefono: dto.contactoEmergenciaTelefono } : {}),
+        ...(dto.personasAutorizadasRecoger !== undefined ? { personasAutorizadasRecoger: aJson(dto.personasAutorizadasRecoger) } : {}),
+        ...(dto.tieneCondicionSalud !== undefined ? { tieneCondicionSalud: dto.tieneCondicionSalud } : {}),
+        ...(dto.condicionSaludDetalle !== undefined ? { condicionSaludDetalle: dto.condicionSaludDetalle } : {}),
+        ...(dto.medicamentosPlanApoyo !== undefined ? { medicamentosPlanApoyo: dto.medicamentosPlanApoyo } : {}),
+        ...(dto.autorizaFotos !== undefined ? { autorizaFotos: dto.autorizaFotos } : {}),
+        ...(dto.autorizaParticipacion !== undefined ? { autorizaParticipacion: dto.autorizaParticipacion } : {}),
       },
     });
   }

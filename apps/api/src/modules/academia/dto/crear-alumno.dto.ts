@@ -1,5 +1,18 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { Equals, IsArray, IsBoolean, IsDateString, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+
+export class PersonaAutorizadaDto {
+  @ApiProperty({ example: 'Juan Perez' })
+  @IsString()
+  @MinLength(2)
+  nombre: string;
+
+  @ApiProperty({ example: 'Tio' })
+  @IsString()
+  @MinLength(2)
+  parentesco: string;
+}
 
 export class CrearAlumnoDto {
   @ApiProperty({ example: 'Mateo Andres' })
@@ -30,4 +43,50 @@ export class CrearAlumnoDto {
   @IsString()
   @MinLength(8)
   encargadoTelefono: string;
+
+  @ApiProperty({ example: 'Madre' })
+  @IsString()
+  @MinLength(2)
+  encargadoParentesco: string;
+
+  @ApiProperty({ example: 'Pedro Garcia' })
+  @IsString()
+  @MinLength(2)
+  contactoEmergenciaNombre: string;
+
+  @ApiProperty({ example: '+502 5555 4321' })
+  @IsString()
+  @MinLength(8)
+  contactoEmergenciaTelefono: string;
+
+  @ApiPropertyOptional({ type: [PersonaAutorizadaDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PersonaAutorizadaDto)
+  personasAutorizadasRecoger?: PersonaAutorizadaDto[];
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  tieneCondicionSalud?: boolean;
+
+  @ApiPropertyOptional({ example: 'Asma leve, usa inhalador si hace falta.' })
+  @IsOptional()
+  @IsString()
+  condicionSaludDetalle?: string;
+
+  @ApiPropertyOptional({ example: 'Sin medicamentos.' })
+  @IsOptional()
+  @IsString()
+  medicamentosPlanApoyo?: string;
+
+  @ApiPropertyOptional({ example: true, description: 'Opcional: no condiciona la inscripcion.' })
+  @IsOptional()
+  @IsBoolean()
+  autorizaFotos?: boolean;
+
+  @ApiProperty({ example: true, description: 'Debe confirmarse para registrar al alumno.' })
+  @Equals(true, { message: 'Debe confirmar la autorización de participación.' })
+  autorizaParticipacion: boolean;
 }

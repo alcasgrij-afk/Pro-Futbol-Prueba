@@ -11,7 +11,35 @@ import { hoyISOAnios } from '../../../lib/fechas';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import Skeleton from '../../../components/Skeleton';
 
-const FORM_VACIO = { nombres: '', apellidos: '', fechaNacimiento: '', categoria: '', encargadoNombre: '', encargadoTelefono: '' };
+const FORM_VACIO = {
+  nombres: '',
+  apellidos: '',
+  fechaNacimiento: '',
+  categoria: '',
+  encargadoNombre: '',
+  encargadoTelefono: '',
+  encargadoParentesco: '',
+  contactoEmergenciaNombre: '',
+  contactoEmergenciaTelefono: '',
+  personasAutorizadasRecoger: [] as { nombre: string; parentesco: string }[],
+  tieneCondicionSalud: false,
+  condicionSaludDetalle: '',
+  medicamentosPlanApoyo: '',
+  autorizaFotos: null as boolean | null,
+  autorizaParticipacion: false,
+};
+
+// Edad calculada a partir de la fecha de nacimiento, solo para mostrar (no se guarda).
+function calcularEdad(fechaISO: string): number | null {
+  if (!fechaISO) return null;
+  const nacimiento = new Date(fechaISO);
+  if (Number.isNaN(nacimiento.getTime())) return null;
+  const hoy = new Date();
+  let edad = hoy.getFullYear() - nacimiento.getFullYear();
+  const aunNoCumple = hoy.getMonth() < nacimiento.getMonth() || (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate());
+  if (aunNoCumple) edad--;
+  return edad;
+}
 
 // ponytail: foto guardada solo en localStorage del navegador (prueba de
 // concepto). Pendiente: persistirla en el backend (columna en Alumno +
@@ -112,6 +140,15 @@ function AcademiaContenido() {
       categoria: a.categoria,
       encargadoNombre: a.encargadoNombre,
       encargadoTelefono: a.encargadoTelefono,
+      encargadoParentesco: a.encargadoParentesco ?? '',
+      contactoEmergenciaNombre: a.contactoEmergenciaNombre ?? '',
+      contactoEmergenciaTelefono: a.contactoEmergenciaTelefono ?? '',
+      personasAutorizadasRecoger: a.personasAutorizadasRecoger ?? [],
+      tieneCondicionSalud: a.tieneCondicionSalud,
+      condicionSaludDetalle: a.condicionSaludDetalle ?? '',
+      medicamentosPlanApoyo: a.medicamentosPlanApoyo ?? '',
+      autorizaFotos: a.autorizaFotos,
+      autorizaParticipacion: a.autorizaParticipacion,
     });
     setFoto(localStorage.getItem(fotoKey(a.id)));
     setError(null);
@@ -128,6 +165,19 @@ function AcademiaContenido() {
       localStorage.setItem(fotoKey(editando.id), resultado);
     };
     lector.readAsDataURL(archivo);
+  }
+
+  function agregarPersonaAutorizada() {
+    setForm({ ...form, personasAutorizadasRecoger: [...form.personasAutorizadasRecoger, { nombre: '', parentesco: '' }] });
+  }
+
+  function actualizarPersonaAutorizada(indice: number, campo: 'nombre' | 'parentesco', valor: string) {
+    const lista = form.personasAutorizadasRecoger.map((p, i) => (i === indice ? { ...p, [campo]: valor } : p));
+    setForm({ ...form, personasAutorizadasRecoger: lista });
+  }
+
+  function quitarPersonaAutorizada(indice: number) {
+    setForm({ ...form, personasAutorizadasRecoger: form.personasAutorizadasRecoger.filter((_, i) => i !== indice) });
   }
 
   async function guardar() {
@@ -249,6 +299,9 @@ function AcademiaContenido() {
                     <label className="flex-1">
                       <span className="block text-[11px] font-bold text-gray-500 tracking-wide">FECHA DE NACIMIENTO *</span>
                       <input type="date" value={form.fechaNacimiento} min={hoyISOAnios(-40)} max={hoyISOAnios(0)} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} className="w-full border-0 border-b border-gray-300 focus:border-navy focus:ring-0 px-0 py-1 text-sm font-semibold text-navy bg-transparent" />
+                      {calcularEdad(form.fechaNacimiento) !== null && (
+                        <span className="block text-[11px] text-gray-400 mt-0.5">{calcularEdad(form.fechaNacimiento)} años</span>
+                      )}
                     </label>
                   </div>
                   <div className="flex items-start gap-3">
@@ -278,6 +331,15 @@ function AcademiaContenido() {
                       <input value={form.encargadoTelefono} onChange={(e) => setForm({ ...form, encargadoTelefono: e.target.value })} className="w-full border-0 border-b border-gray-300 focus:border-navy focus:ring-0 px-0 py-1 text-sm font-semibold text-navy bg-transparent" />
                     </label>
                   </div>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 w-8 h-8 rounded-full bg-navy/10 flex items-center justify-center shrink-0">
+                      <UsersFour size={16} weight="bold" className="text-navy" aria-hidden />
+                    </span>
+                    <label className="flex-1">
+                      <span className="block text-[11px] font-bold text-gray-500 tracking-wide">PARENTESCO DEL ENCARGADO *</span>
+                      <input value={form.encargadoParentesco} onChange={(e) => setForm({ ...form, encargadoParentesco: e.target.value })} placeholder="Madre, padre, tío..." className="w-full border-0 border-b border-gray-300 focus:border-navy focus:ring-0 px-0 py-1 text-sm font-semibold text-navy bg-transparent placeholder:font-normal placeholder:text-gray-400" />
+                    </label>
+                  </div>
                 </div>
 
                 <div className="inline-flex flex-col items-start">
@@ -304,11 +366,95 @@ function AcademiaContenido() {
             </div>
           </div>
 
+          <div className="space-y-4 bg-white border border-gray-200 rounded-lg p-4">
+            <h3 className="font-semibold text-gray-800">Emergencia y recogida</h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="space-y-1">
+                <span className="block text-sm text-gray-700">Contacto alternativo de emergencia y parentesco *</span>
+                <input value={form.contactoEmergenciaNombre} onChange={(e) => setForm({ ...form, contactoEmergenciaNombre: e.target.value })} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="block text-sm text-gray-700">Teléfono *</span>
+                <input value={form.contactoEmergenciaTelefono} onChange={(e) => setForm({ ...form, contactoEmergenciaTelefono: e.target.value })} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </label>
+            </div>
+            <div className="space-y-2">
+              <span className="block text-sm text-gray-700">Personas autorizadas para recoger al participante</span>
+              {form.personasAutorizadasRecoger.map((persona, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input value={persona.nombre} onChange={(e) => actualizarPersonaAutorizada(i, 'nombre', e.target.value)} placeholder="Nombre" className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                  <input value={persona.parentesco} onChange={(e) => actualizarPersonaAutorizada(i, 'parentesco', e.target.value)} placeholder="Parentesco" className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                  <button type="button" onClick={() => quitarPersonaAutorizada(i)} className="text-xs font-semibold text-red-600 hover:text-red-700 px-2">Quitar</button>
+                </div>
+              ))}
+              <button type="button" onClick={agregarPersonaAutorizada} className="text-xs font-semibold text-navy border border-gray-300 rounded px-2 py-1 hover:bg-gray-50 transition active:scale-[0.98]">+ Agregar persona</button>
+            </div>
+          </div>
+
+          <div className="space-y-4 bg-white border border-gray-200 rounded-lg p-4">
+            <h3 className="font-semibold text-gray-800">Salud y necesidades de apoyo</h3>
+            <div className="space-y-1">
+              <span className="block text-sm text-gray-700">¿Tiene alergias, asma, lesiones, alguna condición de salud o restricciones para hacer deporte?</span>
+              <div className="flex items-center gap-4 text-sm text-gray-700">
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="tieneCondicionSalud" checked={!form.tieneCondicionSalud} onChange={() => setForm({ ...form, tieneCondicionSalud: false })} className="focus:outline-none focus:ring-2 focus:ring-navy" />
+                  No
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="tieneCondicionSalud" checked={form.tieneCondicionSalud} onChange={() => setForm({ ...form, tieneCondicionSalud: true })} className="focus:outline-none focus:ring-2 focus:ring-navy" />
+                  Sí
+                </label>
+              </div>
+            </div>
+            {form.tieneCondicionSalud && (
+              <label className="space-y-1 block">
+                <span className="block text-sm text-gray-700">Detalle y cuidados necesarios</span>
+                <textarea value={form.condicionSaludDetalle} onChange={(e) => setForm({ ...form, condicionSaludDetalle: e.target.value })} rows={2} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </label>
+            )}
+            <label className="space-y-1 block">
+              <span className="block text-sm text-gray-700">Medicamentos o plan de atención durante el intensivo y otras necesidades de apoyo</span>
+              <textarea value={form.medicamentosPlanApoyo} onChange={(e) => setForm({ ...form, medicamentosPlanApoyo: e.target.value })} rows={2} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+            </label>
+          </div>
+
+          <div className="space-y-4 bg-white border border-gray-200 rounded-lg p-4">
+            <h3 className="font-semibold text-gray-800">Autorización de participación</h3>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={form.autorizaParticipacion} onChange={(e) => setForm({ ...form, autorizaParticipacion: e.target.checked })} className="mt-0.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+              Autorizo la participación en los intensivos seleccionados y confirmo los datos de este formulario, comprometiéndome a respetar los horarios e indicaciones de convivencia y seguridad. *
+            </label>
+            <div className="space-y-1">
+              <span className="block text-sm text-gray-700">Fotografías y videos para publicaciones y difusión de PROFUTBOL (opcional, no condiciona la participación)</span>
+              <div className="flex items-center gap-4 text-sm text-gray-700">
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="autorizaFotos" checked={form.autorizaFotos === true} onChange={() => setForm({ ...form, autorizaFotos: true })} className="focus:outline-none focus:ring-2 focus:ring-navy" />
+                  Autorizo
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="autorizaFotos" checked={form.autorizaFotos === false} onChange={() => setForm({ ...form, autorizaFotos: false })} className="focus:outline-none focus:ring-2 focus:ring-navy" />
+                  No autorizo
+                </label>
+              </div>
+            </div>
+          </div>
+
           {error && <p className="text-red-600 text-sm">{error}</p>}
           <div className="flex items-center gap-3">
             <button
               onClick={guardar}
-              disabled={guardando || !form.nombres || !form.apellidos || !form.fechaNacimiento || !form.encargadoNombre || !form.encargadoTelefono}
+              disabled={
+                guardando ||
+                !form.nombres ||
+                !form.apellidos ||
+                !form.fechaNacimiento ||
+                !form.encargadoNombre ||
+                !form.encargadoTelefono ||
+                !form.encargadoParentesco ||
+                !form.contactoEmergenciaNombre ||
+                !form.contactoEmergenciaTelefono ||
+                !form.autorizaParticipacion
+              }
               className="px-4 py-2 bg-navy text-white rounded-md text-sm font-semibold disabled:opacity-50 transition-transform active:scale-[0.98]"
             >
               {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Registrar alumno'}
