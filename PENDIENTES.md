@@ -191,6 +191,29 @@ abiertos, no un incidente de producción:
   rechazo de sobre-pago, concepto/árbitro inactivo, no-doble-conteo en el
   cierre), lint limpio, build de ambas apps limpio. Commit `1728cec`.
 
+## Resuelto (2026-11-30)
+
+- **Incidente de producción (recurrencia): `profutbol-antigua-db-v2` expiró**
+  — expiró el 2026-11-26 tal como estaba previsto (ver riesgo anotado en la
+  sección 2026-10-27 de abajo), `status: suspended`/`suspenders: ["billing"]`,
+  misma firma que la vez anterior (`x-render-routing: no-server` en
+  `pro-futbol-prueba.onrender.com/health`). Esta vez resuelto vía la API REST
+  de Render directamente (`api.render.com/v1`, API key de cuenta generada
+  para esto) en vez de clicks manuales en el dashboard: `POST /v1/postgres`
+  creó `profutbol-antigua-db-v3` (free, región `ohio`, igual que las
+  anteriores), `PUT /v1/env-groups/{id}/env-vars/DATABASE_URL` actualizó solo
+  esa clave en `Profutbol-envgroup` (resto de secretos intactos), `POST
+  /v1/services/{id}/deploys` redesplegó — build corrió `prisma:deploy` +
+  `prisma:seed` igual que siempre. Verificado end-to-end: `/health` 200,
+  `/canchas` 200 contra la API real, y `https://profutbol-antigua.vercel.app/api/canchas`
+  200 (el proxy de Vercel → Render funciona, no solo el backend aislado).
+  **Riesgo recurrente, sin cambios respecto a la vez anterior:** la nueva DB
+  (`profutbol-antigua-db-v3`) expira otra vez el **2026-12-30**. La API key
+  de Render usada para este fix sigue activa en la cuenta — considerar
+  revocarla/rotarla si no se planea seguir usándola para automatizar esto.
+  Sigue sin resolverse la recomendación real (plan pago o migrar a
+  Neon/Supabase sin expiración) — ver sección 9.
+
 ## Resuelto (2026-10-27)
 
 - **Incidente de producción: base de datos gratuita expirada** — el Postgres
@@ -720,20 +743,22 @@ corregida) y `MANUAL_USUARIO.md` apunta a la ruta real `/login` (no
   propia imagen del mismo `Dockerfile` de forma independiente. Era trabajo
   duplicado sin beneficio (ni siquiera corría en PRs, solo podía marcar en
   rojo un commit ya mergeado a `main`). Quitado de `.github/workflows/ci.yml`.
-- **Riesgo real y ya materializado una vez:** el Postgres de Render es
+- **Riesgo real y ya materializado dos veces:** el Postgres de Render es
   plan **free**, que expira automáticamente a los 30 días sin aviso dentro
   de la app (solo un mensaje en el dashboard de Render) — causó una caída
-  completa de `/reservar` el 2026-10-17→27 sin que nadie se enterara hasta
-  que un usuario reportó el error. La DB actual (`profutbol-antigua-db-v2`)
-  expira el **2026-11-26**. Antes de esa fecha: subir a plan pago, o migrar
-  a un proveedor Postgres sin expiración (Neon/Supabase vía Vercel
-  Marketplace es la opción más simple dado que Vercel ya está conectado).
+  completa de `/reservar` el 2026-10-17→27, y de nuevo el 2026-11-26→30 con
+  `profutbol-antigua-db-v2` (esta segunda vez resuelta vía API de Render en
+  vez de dashboard manual, ver "Resuelto (2026-11-30)" arriba). La DB actual
+  (`profutbol-antigua-db-v3`) expira el **2026-12-30**. Antes de esa fecha:
+  subir a plan pago, o migrar a un proveedor Postgres sin expiración
+  (Neon/Supabase vía Vercel Marketplace es la opción más simple dado que
+  Vercel ya está conectado).
 - Los k6 load tests siguen sin correr en CI (ver sección 2.2) — solo manual.
 
 **Para resolver:** (a) decidir upgrade-a-pago vs. migrar la DB antes del
-2026-11-26 — es lo más urgente; (b) agregar alerta de monitoreo que no
-dependa de que un usuario reporte el sitio caído (Sentry ya está integrado
-— sección 5 — pero no cubre "la DB entera desapareció").
+2026-12-30 — es lo más urgente, ya pasó dos veces; (b) agregar alerta de
+monitoreo que no dependa de que un usuario reporte el sitio caído (Sentry ya
+está integrado — sección 5 — pero no cubre "la DB entera desapareció").
 
 ---
 
@@ -858,6 +883,7 @@ verificación en browser.
 | Patch/minor deps (sección 4.5) | 9 paquetes, sin migración | ✅ resuelto (2026-09-23): commit `923f918`, 131/131 tests |
 | Caja, Tienda/Pagos, página pública Academia, panel `/superadmin` | Features de negocio (2026-10-01 a 2026-10-07) | ✅ en producción, sin pendientes conocidos (documentado recién 2026-10-27) |
 | Incidente: Postgres free de Render expirado (sección 9) | Causó caída total de `/reservar` por 10 días sin detectar | ✅ resuelto (2026-10-27): nueva DB free, expira otra vez 2026-11-26 — decidir upgrade/migración antes |
+| Incidente (recurrencia): Postgres free de Render expirado otra vez (sección 9) | `profutbol-antigua-db-v2` expiró 2026-11-26, misma caída de `/reservar` | ✅ resuelto (2026-11-30) vía API de Render: nueva DB `profutbol-antigua-db-v3`, expira otra vez 2026-12-30 — sigue pendiente decidir upgrade/migración |
 | Blackout de horarios de academia en `/reservar` | Backend (categoriaAcademia) + frontend (bloques negros) + 12 reglas recurrentes reales | ✅ resuelto (2026-10-27): verificado end-to-end, 137/137 tests |
 | Credenciales admin/superadmin | `/superadmin` nunca tuvo password configurado en producción | ✅ resuelto (2026-10-27): generadas, guardadas en Render, verificadas con login real |
 | CI/CD — hosting (sección 9) | Antes: "sin definir". Ahora: Render (API) + Vercel (web), ambos en vivo | ⚠️ hosting resuelto; `build-imagen-docker` eliminado (2026-10-27, no se usaba); sigue pendiente alerta de monitoreo para caída total de DB |
