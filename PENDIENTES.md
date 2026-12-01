@@ -214,6 +214,63 @@ abiertos, no un incidente de producción:
   Sigue sin resolverse la recomendación real (plan pago o migrar a
   Neon/Supabase sin expiración) — ver sección 9.
 
+## Resuelto (2026-12-01)
+
+- **Formulario de inscripción de academia con intake completo** (`bec5124`) —
+  el alumno de academia ahora captura los campos del formulario en papel:
+  parentesco del encargado, contacto de emergencia, personas autorizadas para
+  recoger (lista repetible), condición de salud/medicamentos, y autorización
+  de participación (requerida para registrar) + autorización de fotos
+  (opcional). Migración `add_alumno_inscripcion_fields`, campos nuevos
+  nullable a nivel DB (mismo patrón que `Cliente.dpi`) para no romper
+  alumnos existentes. Tests nuevos en `alumnos.service.spec.ts`.
+- **Términos y condiciones al reservar + estado de cuenta de torneos +
+  goleadores/porteros** (`d56c2fa`) — tres features sobre el lado público y
+  el panel admin de torneos:
+  - Checkbox de aceptación de términos obligatorio antes de completar una
+    reserva pública (solo lado público, no afecta reservas internas/admin),
+    con enlace a `/terminos` (contenido real agregado al link ya existente
+    "Términos y condiciones" del footer "Legal" — los otros dos links de esa
+    sección quedan como estaban, fuera de alcance). El enforcement real vive
+    en el servidor, en el punto único donde convergen ambos flujos de la
+    conversación del bot (sesión nueva y sesión que retoma desde
+    `CONFIRMA_PRECIO`) — no solo en el botón deshabilitado del cliente.
+    Migración agrega `Reserva.terminosAceptadosEn` (nullable, timestamp de
+    auditoría).
+  - Estado de cuenta de torneos/equipos: nuevo endpoint
+    `GET /torneos/estado-cuenta` (filtrable por `torneoId`/`equipoId`) +
+    página admin `/admin/torneos/estado-cuenta` con monto, estado y fechas
+    de creación/confirmación por equipo.
+  - Goleadores y mejor arquero por torneo: detalle opcional de anotadores
+    por partido (`golesLocalDetalle`/`golesVisitanteDetalle`, rechazado si
+    la suma no coincide con el marcador), portero titular por equipo
+    (`Equipo.porteroNombre`), nuevas secciones públicas en la página de cada
+    torneo (ocultas cuando no hay datos — adopción parcial sin romper nada).
+    El scoreboard de "todos los partidos" se confirmó ya correcto, sin
+    cambios.
+  - Verificado en vivo con Playwright contra servidores reales (flujo de
+    reserva completo con el checkbox real, filtros de estado de cuenta,
+    captura de goleadores end-to-end con datos reales — no solo mocks) +
+    176/176 tests de `apps/api`, `tsc --noEmit` limpio.
+- **`profutbol-antigua-db-v3` reseeded con datos de demo** — la DB recreada
+  el 2026-11-30 (ver incidente justo abajo) solo tenía lo que el build de
+  Render siembra automáticamente (`prisma:deploy` + `prisma:seed`: admin, 2
+  canchas, productos); faltaban los datos de demo (torneos/equipos/alumnos/
+  ventas) que alimentan reportes y demos. Corrido `prisma:seed:demo`
+  manualmente contra la URL externa de Render (allowlist de IP temporal,
+  revocada al terminar). **Nota operativa para la próxima vez:** la primera
+  corrida de `seed-demo.ts` vía `ts-node` falló con "Server has closed the
+  connection" en el primer `upsert` — causa fue agregar parámetros de pooling
+  (`connection_limit`/`pool_timeout`/`connect_timeout`) a la URL; el pgbouncer
+  de Render corta la conexión con esa combinación. Con la URL simple
+  (`?sslmode=require`, sin esos parámetros) corrió limpio de punta a punta.
+  Resultado: 12 clientes demo, 24 reservas + 76 pagos, 4 torneos (uno por
+  etapa: en curso/inscripciones abiertas/próximo/finalizado) con 12 equipos,
+  12 alumnos con mensualidades/asistencia, 9 productos y 8 ventas de tienda.
+  Se detectaron (y no se tocaron) 2 reservas reales de prueba manual
+  ("Prueba tres", "asdfas asdfsa") hechas en vivo contra producción justo
+  después de recrear la DB.
+
 ## Resuelto (2026-10-27)
 
 - **Incidente de producción: base de datos gratuita expirada** — el Postgres
