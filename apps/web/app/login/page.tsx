@@ -1,20 +1,24 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api, guardarToken, ApiError } from '../../lib/api-client';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sesionRequerida = searchParams.get('session') === 'required';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [tardando, setTardando] = useState(false);
 
   async function manejarSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setCargando(true);
+    const avisoId = setTimeout(() => setTardando(true), 3000);
     try {
       const respuesta = await api.login(email, password);
       guardarToken(respuesta.accessToken, respuesta.refreshToken);
@@ -22,6 +26,8 @@ export default function LoginPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo iniciar sesion.');
     } finally {
+      clearTimeout(avisoId);
+      setTardando(false);
       setCargando(false);
     }
   }
@@ -67,7 +73,9 @@ export default function LoginPage() {
             />
           </div>
 
+          {sesionRequerida && !error && <p className="text-sm text-gray-500">Inicia sesión para continuar.</p>}
           {error && <p className="text-sm text-red">{error}</p>}
+          {cargando && tardando && <p className="text-sm text-gray-500">Conectando con el servidor…</p>}
 
           <button
             type="submit"
@@ -79,5 +87,13 @@ export default function LoginPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

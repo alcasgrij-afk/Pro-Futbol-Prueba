@@ -3,14 +3,18 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CalendarBlank, ChartBar, ClipboardText, CreditCard, GraduationCap, Receipt, Storefront, Trophy, UserPlus } from '@phosphor-icons/react';
+import { api } from '../../lib/api-client';
+import { hoyISO } from '../../lib/fechas';
+import { calcularStatsReservas, formatQ } from '../../lib/reservas-stats';
+import StatCard from '../../components/StatCard';
 
 // Landing del panel admin: hub de accesos a cada categoria. El shell (guarda
 // de sesion + sidebar) lo provee app/admin/layout.tsx via AdminLayout.
 const CATEGORIAS = [
   {
     href: '/reservas',
-    t: 'Reservas del día',
-    corto: 'Reservas',
+    t: 'Resumen diario',
+    corto: 'Resumen diario',
     d: 'Confirma, cancela y adjunta links de pago.',
     icon: CalendarBlank,
     tint: 'bg-blue-50',
@@ -52,7 +56,7 @@ const CATEGORIAS = [
 // Sub-accesos de Academia que antes solo eran alcanzables entrando primero a
 // /admin/academia: se agregan aparte (no forman parte de las 4 categorias
 // principales) para que tambien queden a un clic desde el dashboard.
-const ACCESOS_EXTRA = [
+const ACCESOS_RAPIDOS = [
   {
     href: '/admin/academia/mensualidades',
     corto: 'Mensualidades',
@@ -95,8 +99,6 @@ const ACCESOS_EXTRA = [
   },
 ] as const;
 
-const ACCESOS_RAPIDOS = [...CATEGORIAS, ...ACCESOS_EXTRA];
-
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -113,6 +115,15 @@ export default function AdminHomePage() {
   // diferencia de zona horaria entre el servidor (UTC) y el navegador (GT).
   const [fecha, setFecha] = useState('');
   useEffect(() => setFecha(fechaLarga(new Date())), []);
+
+  const [stats, setStats] = useState<ReturnType<typeof calcularStatsReservas> | null>(null);
+  const [statsError, setStatsError] = useState(false);
+  useEffect(() => {
+    api
+      .listarReservas({ fecha: hoyISO() })
+      .then((datos) => setStats(calcularStatsReservas(datos)))
+      .catch(() => setStatsError(true));
+  }, []);
 
   return (
     <div className="space-y-8">
@@ -133,25 +144,34 @@ export default function AdminHomePage() {
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        {CATEGORIAS.map((c) => (
-          <Link
-            key={c.href}
-            href={c.href}
-            className={`group rounded-2xl border border-gray-100 ${c.tint} p-6 flex items-center justify-between gap-4 hover:shadow-md transition`}
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <span className={`w-14 h-14 rounded-full ${c.iconBg} flex items-center justify-center shrink-0`}>
-                <c.icon size={26} weight="bold" className={c.iconColor} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-bold text-navy text-lg">{c.t}</p>
-                <p className="text-sm text-gray-600 mt-0.5">{c.d}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard titulo="Confirmadas hoy" valor={statsError ? 'No disponible' : stats ? stats.confirmadas : '—'} />
+        <StatCard titulo="Monto reservas hoy" valor={statsError ? 'No disponible' : stats ? formatQ(stats.montoTotal) : '—'} />
+        <StatCard titulo="Pend. pago" valor={statsError ? 'No disponible' : stats ? stats.pendientesPago : '—'} />
+      </div>
+
+      <div>
+        <h2 className="text-xs font-bold tracking-widest text-gray-500 uppercase mb-3">Categorías</h2>
+        <div className="grid gap-5 md:grid-cols-2">
+          {CATEGORIAS.map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className={`group rounded-2xl border border-gray-100 ${c.tint} p-6 flex items-center justify-between gap-4 hover:shadow-md transition`}
+            >
+              <div className="flex items-center gap-4 min-w-0">
+                <span className={`w-14 h-14 rounded-full ${c.iconBg} flex items-center justify-center shrink-0`}>
+                  <c.icon size={26} weight="bold" className={c.iconColor} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-navy text-lg">{c.t}</p>
+                  <p className="text-sm text-gray-600 mt-0.5">{c.d}</p>
+                </div>
               </div>
-            </div>
-            <ArrowRight size={20} className="text-gray-400 group-hover:text-navy group-hover:translate-x-0.5 transition shrink-0" aria-hidden="true" />
-          </Link>
-        ))}
+              <ArrowRight size={20} className="text-gray-400 group-hover:text-navy group-hover:translate-x-0.5 transition shrink-0" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
       </div>
 
       <div>

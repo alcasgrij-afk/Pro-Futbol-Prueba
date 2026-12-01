@@ -4,8 +4,10 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { EstadoReserva, FormaPago, ReservaDTO } from '@profutbol/shared-types';
 import { api, ApiError } from '../../../lib/api-client';
 import { hoyISOAnios } from '../../../lib/fechas';
+import { calcularStatsReservas, formatQ } from '../../../lib/reservas-stats';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import Skeleton from '../../../components/Skeleton';
+import StatCard from '../../../components/StatCard';
 
 // --- Etiquetas de estado (GT) ---
 const ETIQUETAS_ESTADO: Record<string, { texto: string; clase: string }> = {
@@ -27,16 +29,6 @@ function hoyISO(): string {
   // las 18:00 y 23:59 y el dashboard mostraria el dia de manana (vacio).
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-// --- Tarjetas de resumen ---
-function StatCard({ titulo, valor, clase }: { titulo: string; valor: number | string; clase?: string }) {
-  return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 min-w-[130px]">
-      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{titulo}</p>
-      <p className={`mt-1 text-2xl font-bold ${clase ?? 'text-navy'}`}>{valor}</p>
-    </div>
-  );
 }
 
 // --- Filtro de estados ---
@@ -101,25 +93,7 @@ export default function ReservasPage() {
   }, [refrescar]);
 
   // --- Estadisticas (derivadas del listado completo del dia) ---
-  const stats = useMemo(() => {
-    let pendientesPago = 0;
-    let pendientesSede = 0;
-    let confirmadas = 0;
-    let liberadas = 0;
-    let canceladas = 0;
-    let montoTotal = 0;
-
-    for (const r of reservas) {
-      switch (r.estado) {
-        case EstadoReserva.PENDIENTE_PAGO: pendientesPago++; break;
-        case EstadoReserva.PENDIENTE_SEDE: pendientesSede++; break;
-        case EstadoReserva.CONFIRMADA: confirmadas++; montoTotal += Number(r.precioTotalQ); break;
-        case EstadoReserva.LIBERADA: liberadas++; break;
-        case EstadoReserva.CANCELADA: canceladas++; break;
-      }
-    }
-    return { pendientesPago, pendientesSede, confirmadas, liberadas, canceladas, montoTotal, total: reservas.length };
-  }, [reservas]);
+  const stats = useMemo(() => calcularStatsReservas(reservas), [reservas]);
 
   // --- Reservas filtradas (client-side) ---
   const reservasFiltradas = useMemo(() => {
@@ -149,8 +123,6 @@ export default function ReservasPage() {
       setAccionCargando(false);
     }
   }
-
-  const formatQ = (v: number) => `Q${v.toLocaleString('es-GT', { minimumFractionDigits: 0 })}`;
 
   return (
     <div className="space-y-6">
