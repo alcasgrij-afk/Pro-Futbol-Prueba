@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import type { MensajeSaliente } from '@profutbol/shared-types';
 import WeekDatePicker, { type SlotElegido } from '../../components/WeekDatePicker';
 import SiteHeader from '../../components/public/SiteHeader';
@@ -104,6 +105,7 @@ export default function ReservarPage() {
   // que el usuario tenga que escribir "Nombre, Telefono" a mano en la caja.
   const [contactoNombre, setContactoNombre] = useState('');
   const [contactoTelefono, setContactoTelefono] = useState('');
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
   // Cuenta regresiva de 15 min para pagar: arranca al tocar "Pagar ahora",
   // no al mostrarse el mensaje (ver comentario en `pagar`).
   const [pagoIniciado, setPagoIniciado] = useState<{ reservaId: string; inicioMs: number } | null>(null);
@@ -171,7 +173,7 @@ export default function ReservarPage() {
   // para esa cancha, que seria redundante (el horario ya se eligio arriba) —
   // se sigue enviando (mantiene el estado de la conversacion en el backend),
   // solo no se muestra esa respuesta puntual en el chat.
-  const enviar = useCallback(async (texto: string, skipMsg = false, mostrarRespuesta = true): Promise<MensajeSaliente[] | null> => {
+  const enviar = useCallback(async (texto: string, skipMsg = false, mostrarRespuesta = true, aceptaTerminosEnvio?: boolean): Promise<MensajeSaliente[] | null> => {
     const t = texto.trim();
     if (!t || cargando) return null;
 
@@ -184,7 +186,7 @@ export default function ReservarPage() {
       const res = await fetch('/api/chat/mensajes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, texto: t, fecha }),
+        body: JSON.stringify({ sessionId, texto: t, fecha, ...(aceptaTerminosEnvio ? { aceptaTerminos: true } : {}) }),
       });
 
       if (!res.ok) throw new Error(`Error ${res.status}`);
@@ -325,7 +327,7 @@ export default function ReservarPage() {
 
   async function enviarContacto() {
     const nombre = contactoNombre.trim();
-    if (!nombre || contactoTelefono.length !== 8) return;
+    if (!nombre || contactoTelefono.length !== 8 || !aceptaTerminos) return;
     setContactoNombre('');
     setContactoTelefono('');
     // La cuenta regresiva arranca aca (no al tocar "Pagar ahora" despues):
@@ -333,7 +335,7 @@ export default function ReservarPage() {
     // empiece a correr el hold real de 15 min (ver reservas.service.ts,
     // expiraEn), asi que este es el momento que realmente coincide con el
     // limite del servidor.
-    const respuesta = await enviar(`${nombre}, ${contactoTelefono}`);
+    const respuesta = await enviar(`${nombre}, ${contactoTelefono}`, false, true, aceptaTerminos);
     const mensajePago = respuesta?.find((m) => m.tipo === 'pago') as { reservaId: string } | undefined;
     if (mensajePago) setPagoIniciado({ reservaId: mensajePago.reservaId, inicioMs: Date.now() });
   }
@@ -401,10 +403,26 @@ export default function ReservarPage() {
                 maxLength={9}
                 className="min-h-11 rounded-xl border border-[#bddff7] bg-white px-3 py-2 text-sm text-[#173f70] outline-none focus:border-[#0d76e8] disabled:opacity-50"
               />
+              <label className="flex items-start gap-2 text-xs text-[#173f70] pt-1">
+                <input
+                  type="checkbox"
+                  checked={aceptaTerminos}
+                  onChange={(e) => setAceptaTerminos(e.target.checked)}
+                  disabled={cargando}
+                  className="mt-0.5 disabled:opacity-50"
+                />
+                <span>
+                  Acepto los{' '}
+                  <Link href="/terminos" target="_blank" className="underline hover:text-[#0d76e8]">
+                    términos y condiciones
+                  </Link>{' '}
+                  (política de alquiler y reglamento interno).
+                </span>
+              </label>
               <button
                 type="button"
                 onClick={enviarContacto}
-                disabled={cargando || !contactoNombre.trim() || contactoTelefono.length !== 8}
+                disabled={cargando || !contactoNombre.trim() || contactoTelefono.length !== 8 || !aceptaTerminos}
                 className="min-h-11 rounded-full bg-[#0d76e8] text-white px-3 py-1.5 text-xs font-black hover:bg-[#0b66c4] disabled:opacity-40 transition-colors"
               >
                 Enviar datos de reserva

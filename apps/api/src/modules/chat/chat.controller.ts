@@ -29,7 +29,7 @@ export class ChatController {
   @Post('mensajes')
   async mensajes(@Body() dto: MensajeChatDto): Promise<{ sessionId: string; mensajes: MensajeSaliente[] }> {
     const sessionId = dto.sessionId || randomUUID();
-    const mensajes = await this.chatService.procesar(sessionId, dto.texto, dto.fecha);
+    const mensajes = await this.chatService.procesar(sessionId, dto.texto, dto.fecha, dto.aceptaTerminos);
     return { sessionId, mensajes };
   }
 }

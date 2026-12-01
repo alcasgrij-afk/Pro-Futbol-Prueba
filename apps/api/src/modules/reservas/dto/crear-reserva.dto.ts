@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { FormaPago, TipoReserva } from '@prisma/client';
-import { IsDateString, IsEnum, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 
 export class CrearReservaDto {
   @ApiProperty({ example: 'seed-cancha-futbol-5' })
@@ -41,4 +41,12 @@ export class CrearReservaDto {
   @IsOptional()
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'horaFin debe tener formato HH:mm.' })
   horaFin?: string;
+
+  // Solo lo envia el flujo de chat publico tras marcar la casilla de
+  // terminos y condiciones. Opcional: llamadas internas (recurrentes,
+  // bloqueos de staff) no pasan por ese consentimiento.
+  @ApiProperty({ example: true, required: false })
+  @IsOptional()
+  @IsBoolean()
+  aceptaTerminos?: boolean;
 }

@@ -56,15 +56,19 @@ export class ChatService {
     private readonly sesiones: ChatSessionService,
   ) {}
 
-  async procesar(sessionId: string, texto: string, fecha?: string): Promise<MensajeSaliente[]> {
+  async procesar(sessionId: string, texto: string, fecha?: string, aceptaTerminos?: boolean): Promise<MensajeSaliente[]> {
     const sesion = (await this.sesiones.obtener(sessionId)) ?? sesionInicial(sessionId);
     // Fecha elegida en el date picker del cliente: se guarda en la sesion para
     // que la disponibilidad y la reserva usen ese dia (no siempre "hoy").
     // Fechas pasadas se ignoran (el picker usa min=hoy; esta es la red de seguridad).
     const conFecha = fecha && fecha >= fechaHoy() ? { ...sesion, fecha } : sesion;
+    // Una vez aceptados, se queda en true para el resto de la sesion (igual
+    // que la fecha): evita pedir de nuevo si el cliente reserva otra cancha
+    // sin que la sesion se haya reiniciado.
+    const conTerminos = aceptaTerminos ? { ...conFecha, aceptaTerminos: true } : conFecha;
     const entrante: Entrante = { texto, idSeleccion: texto };
 
-    const { sesion: actualizada, mensajes } = await this.procesarEntrada(conFecha, entrante);
+    const { sesion: actualizada, mensajes } = await this.procesarEntrada(conTerminos, entrante);
     await this.sesiones.guardar(actualizada);
     return mensajes;
   }
@@ -311,6 +315,23 @@ export class ChatService {
     entrante: Entrante,
     formaPago: FormaPago,
   ): Promise<ResultadoProcesar> {
+    // Chequeo de defensa en profundidad: el boton del frontend ya esta
+    // deshabilitado sin la casilla marcada, esto solo cubre llamadas directas
+    // al endpoint. Vuelve a PEDIR_CONTACTO para que reenvie datos + casilla.
+    if (!sesion.aceptaTerminos) {
+      return {
+        sesion: { ...sesion, estado: BotEstado.PEDIR_CONTACTO, formaPago },
+        mensajes: [
+          {
+            tipo: 'pedir_contacto',
+            texto:
+              'Para completar la reserva necesitamos que aceptes los terminos y condiciones. ' +
+              'Marca la casilla y reenvia tu nombre y telefono.',
+          },
+        ],
+      };
+    }
+
     try {
       const reserva = await this.reservasService.crearReserva({
         canchaId: sesion.canchaId!,
@@ -319,6 +340,7 @@ export class ChatService {
         fecha: sesion.fecha!,
         horaInicio: sesion.horaInicio!,
         formaPago,
+        aceptaTerminos: true,
       });
 
       if (formaPago === FormaPago.ANTICIPADO_EN_LINEA) {

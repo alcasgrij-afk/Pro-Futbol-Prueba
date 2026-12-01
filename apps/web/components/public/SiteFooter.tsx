@@ -61,7 +61,7 @@ export default function SiteFooter() {
           <div>
             <h5 className="text-white text-sm font-semibold mb-4 tracking-wide">Legal</h5>
             <ul className="space-y-2.5 text-sm">
-              <li><a href="#" className="text-[#9fb6de] hover:text-[#d8b32d] transition-colors">Términos y condiciones</a></li>
+              <li><Link href="/terminos" className="text-[#9fb6de] hover:text-[#d8b32d] transition-colors">Términos y condiciones</Link></li>
               <li><a href="#" className="text-[#9fb6de] hover:text-[#d8b32d] transition-colors">Política de privacidad</a></li>
               <li><a href="#" className="text-[#9fb6de] hover:text-[#d8b32d] transition-colors">Política de cancelación</a></li>
             </ul>

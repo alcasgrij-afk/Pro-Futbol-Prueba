@@ -23,4 +23,10 @@ export class InscribirEquipoDto {
   @IsArray()
   @IsOptional()
   jugadores?: string[];
+
+  @ApiPropertyOptional({ example: 'Pedro Lopez', description: 'Portero titular del equipo' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  porteroNombre?: string;
 }

@@ -137,6 +137,7 @@ export interface SesionChat {
   horaInicio?: string; // HH:mm
   formaPago?: FormaPago;
   reservaId?: string;
+  aceptaTerminos?: boolean;
   actualizadoEn: string; // ISO timestamp
 }
 
@@ -225,6 +226,7 @@ export interface CrearReservaInput {
   fecha: string;
   horaInicio: string;
   formaPago: FormaPago;
+  aceptaTerminos?: boolean;
 }
 
 export interface LoginInput {
@@ -308,8 +310,32 @@ export interface EquipoDTO {
   nombre: string;
   capitanNombre?: string | null;
   capitanTelefono?: string | null;
+  porteroNombre?: string | null;
   cuotaPagada: boolean;
   creadoEn: string;
+}
+
+export interface EstadoCuentaEquipoDTO {
+  equipoId: string;
+  equipoNombre: string;
+  torneoId: string;
+  torneoNombre: string;
+  montoQ: number;
+  estado: string | null;
+  creadoEn: string | null;
+  confirmadoEn: string | null;
+}
+
+export interface GoleadorDTO {
+  jugador: string;
+  equipoNombre: string;
+  goles: number;
+}
+
+export interface PorteroDTO {
+  porteroNombre: string;
+  equipoNombre: string;
+  golesContra: number;
 }
 
 export interface PartidoDTO {

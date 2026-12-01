@@ -1,5 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsInt, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+
+export class GolJugadorDto {
+  @ApiProperty({ example: 'Juan Perez' })
+  @IsString()
+  jugador: string;
+
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @Min(1)
+  goles: number;
+}
 
 export class CapturarResultadoDto {
   @ApiProperty({ example: 'uuid-del-partido' })
@@ -23,4 +35,20 @@ export class CapturarResultadoDto {
   @IsOptional()
   @IsUUID()
   penalesGanadorId?: string;
+
+  /** Opcional: detalle de quien anoto los goles del local. La suma debe coincidir con golesLocal. */
+  @ApiPropertyOptional({ type: [GolJugadorDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GolJugadorDto)
+  golesLocalDetalle?: GolJugadorDto[];
+
+  /** Opcional: detalle de quien anoto los goles del visitante. La suma debe coincidir con golesVisitante. */
+  @ApiPropertyOptional({ type: [GolJugadorDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => GolJugadorDto)
+  golesVisitanteDetalle?: GolJugadorDto[];
 }

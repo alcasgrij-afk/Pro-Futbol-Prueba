@@ -6,11 +6,12 @@ import { EquiposService } from './equipos.service';
 import { FixtureService } from './fixture.service';
 import { PartidosService } from './partidos.service';
 import { PosicionesService } from './posiciones.service';
+import { EstadisticasService } from './estadisticas.service';
 
 @Module({
   imports: [PagosModule],
   controllers: [TorneosController],
-  providers: [TorneosService, EquiposService, FixtureService, PartidosService, PosicionesService],
+  providers: [TorneosService, EquiposService, FixtureService, PartidosService, PosicionesService, EstadisticasService],
   exports: [TorneosService, EquiposService],
 })
 export class TorneosModule {}

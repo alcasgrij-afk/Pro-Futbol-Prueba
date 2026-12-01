@@ -49,7 +49,7 @@ describe('ChatService (maquina de estados)', () => {
 
   let chat: ChatService;
 
-  const enviar = (texto: string) => chat.procesar(SESSION_ID, texto);
+  const enviar = (texto: string, fecha?: string, aceptaTerminos?: boolean) => chat.procesar(SESSION_ID, texto, fecha, aceptaTerminos);
 
   beforeEach(() => {
     sesiones.clear();
@@ -140,16 +140,30 @@ describe('ChatService (maquina de estados)', () => {
     await enviar(cancha.id);
     await enviar('18:00');
     await enviar('pagar_en_sede');
-    const mensajes = await enviar('Juan Perez, 5555-1234');
+    const mensajes = await enviar('Juan Perez, 5555-1234', undefined, true);
 
     const sesion = sesiones.get(SESSION_ID)!;
     expect(sesion.estado).toBe(BotEstado.RESERVA_PENDIENTE);
     expect(sesion.nombre).toBe('Juan Perez');
     expect(sesion.telefono).toBe('55551234');
     expect(reservasService.crearReserva).toHaveBeenCalledWith(
-      expect.objectContaining({ formaPago: FormaPago.EN_SEDE }),
+      expect.objectContaining({ formaPago: FormaPago.EN_SEDE, aceptaTerminos: true }),
     );
     expect(mensajes[0].texto).toContain('Pagas en sede');
+  });
+
+  it('PEDIR_CONTACTO sin aceptar terminos no crea la reserva y vuelve a pedir contacto', async () => {
+    await enviar('hola');
+    await enviar(cancha.id);
+    await enviar('18:00');
+    await enviar('pagar_en_sede');
+    const mensajes = await enviar('Juan Perez, 5555-1234');
+
+    const sesion = sesiones.get(SESSION_ID)!;
+    expect(sesion.estado).toBe(BotEstado.PEDIR_CONTACTO);
+    expect(reservasService.crearReserva).not.toHaveBeenCalled();
+    expect(mensajes[0].tipo).toBe('pedir_contacto');
+    expect(mensajes[0].texto).toContain('terminos y condiciones');
   });
 
   it('PEDIR_CONTACTO con formato invalido pide el contacto de nuevo', async () => {
@@ -168,7 +182,7 @@ describe('ChatService (maquina de estados)', () => {
     await enviar(cancha.id);
     await enviar('18:00');
     await enviar('pagar_en_linea');
-    const mensajes = await enviar('Ana Lopez, 4444-5678');
+    const mensajes = await enviar('Ana Lopez, 4444-5678', undefined, true);
 
     const sesion = sesiones.get(SESSION_ID)!;
     expect(sesion.estado).toBe(BotEstado.ESPERA_PAGO);

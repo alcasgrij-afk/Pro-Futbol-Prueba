@@ -162,6 +162,7 @@ export class ReservasService {
           formaPago: dto.formaPago,
           precioTotalQ,
           expiraEn,
+          terminosAceptadosEn: dto.aceptaTerminos ? new Date() : null,
         },
         include: { cancha: true, cliente: true },
       });

@@ -16,8 +16,27 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
   const [penales, setPenales] = useState<Record<string, string>>({});
   const [pendientePenales, setPendientePenales] = useState<string | null>(null);
   const [campeon, setCampeon] = useState<string | null>(null);
-  const [nuevoEquipo, setNuevoEquipo] = useState({ nombre: '', capitanNombre: '', capitanTelefono: '' });
+  const [nuevoEquipo, setNuevoEquipo] = useState({ nombre: '', capitanNombre: '', capitanTelefono: '', porteroNombre: '' });
   const [msgEquipo, setMsgEquipo] = useState('');
+  // Goleadores opcionales por partido, capturados junto con el marcador.
+  const [golDetalle, setGolDetalle] = useState<Record<string, { local: { jugador: string; goles: string }[]; visitante: { jugador: string; goles: string }[] }>>({});
+  const [mostrarGoleadores, setMostrarGoleadores] = useState<Record<string, boolean>>({});
+
+  function agregarGolDetalle(partidoId: string, lado: 'local' | 'visitante') {
+    const actual = golDetalle[partidoId] ?? { local: [], visitante: [] };
+    setGolDetalle({ ...golDetalle, [partidoId]: { ...actual, [lado]: [...actual[lado], { jugador: '', goles: '1' }] } });
+  }
+
+  function actualizarGolDetalle(partidoId: string, lado: 'local' | 'visitante', i: number, campo: 'jugador' | 'goles', valor: string) {
+    const actual = golDetalle[partidoId] ?? { local: [], visitante: [] };
+    const lista = actual[lado].map((f, idx) => (idx === i ? { ...f, [campo]: valor } : f));
+    setGolDetalle({ ...golDetalle, [partidoId]: { ...actual, [lado]: lista } });
+  }
+
+  function quitarGolDetalle(partidoId: string, lado: 'local' | 'visitante', i: number) {
+    const actual = golDetalle[partidoId] ?? { local: [], visitante: [] };
+    setGolDetalle({ ...golDetalle, [partidoId]: { ...actual, [lado]: actual[lado].filter((_, idx) => idx !== i) } });
+  }
 
   /** Campeon derivado de los partidos: el unico partido jugado de la ronda mas alta. */
   function campeonDe(lista: PartidoDTO[], formato?: string): string | null {
@@ -71,10 +90,11 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
         nombre: nuevoEquipo.nombre.trim(),
         capitanNombre: nuevoEquipo.capitanNombre || undefined,
         capitanTelefono: nuevoEquipo.capitanTelefono || undefined,
+        porteroNombre: nuevoEquipo.porteroNombre || undefined,
       });
       const lista = await api.listarEquiposDeTorneo(id);
       setEquipos(lista);
-      setNuevoEquipo({ nombre: '', capitanNombre: '', capitanTelefono: '' });
+      setNuevoEquipo({ nombre: '', capitanNombre: '', capitanTelefono: '', porteroNombre: '' });
       setMsgEquipo('Equipo agregado.');
     } catch (e) {
       setMsgEquipo(e instanceof ApiError ? e.message : (e as Error).message);
@@ -98,10 +118,23 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
     // Empate en eliminacion directa -> enviamos tambien el ganador por penales elegido
     // (si el admin no eligio, el backend responde penalesPendientes y apuntamos al partido).
     const penalesGanadorId = esElim && bajo.golesLocal === bajo.golesVisitante ? (penales[partidoId] || undefined) : undefined;
+    const detalle = golDetalle[partidoId];
+    const aDetalle = (lista?: { jugador: string; goles: string }[]) => {
+      const filtrado = (lista ?? []).filter((f) => f.jugador.trim() && Number(f.goles) > 0);
+      return filtrado.length > 0 ? filtrado.map((f) => ({ jugador: f.jugador.trim(), goles: Number(f.goles) })) : undefined;
+    };
     try {
-      const res = await api.capturarResultado(id, { partidoId, ...bajo, penalesGanadorId });
+      const res = await api.capturarResultado(id, {
+        partidoId,
+        ...bajo,
+        penalesGanadorId,
+        golesLocalDetalle: aDetalle(detalle?.local),
+        golesVisitanteDetalle: aDetalle(detalle?.visitante),
+      });
       await refrescar();
       setResultados({});
+      setGolDetalle({});
+      setMostrarGoleadores({});
       apuntarPenales(res.bracket);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : (e as Error).message);
@@ -203,6 +236,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                 <th className="py-2">Equipo</th>
                 <th>Capitán</th>
                 <th>Teléfono</th>
+                <th>Portero</th>
                 <th className="text-center">Cuota</th>
               </tr>
             </thead>
@@ -212,6 +246,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                   <td className="py-2">{e.nombre}</td>
                   <td className="py-2">{e.capitanNombre ?? '—'}</td>
                   <td className="py-2">{e.capitanTelefono ?? '—'}</td>
+                  <td className="py-2">{e.porteroNombre ?? '—'}</td>
                   <td className="py-2 text-center">
                     {e.cuotaPagada ? (
                       <span className="px-2 py-1 rounded text-xs bg-green-100 text-green-800">Pagada</span>
@@ -251,6 +286,14 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
             />
           </label>
+          <label className="space-y-1">
+            <span className="block text-xs text-gray-500">Portero titular (opcional)</span>
+            <input
+              value={nuevoEquipo.porteroNombre}
+              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, porteroNombre: e.target.value })}
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
+            />
+          </label>
           <button type="submit" className="px-3 py-1.5 bg-navy text-white rounded-md text-sm font-semibold transition-transform active:scale-[0.98]">
             Agregar equipo
           </button>
@@ -277,8 +320,8 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                   const entradaEmpate = esElim && !p.jugado && !!v && v.golesLocal !== '' && v.golesVisitante !== '' && v.golesLocal === v.golesVisitante;
                   const empateJugado = esElim && p.jugado && p.golesLocal === p.golesVisitante;
                   return (
+                    <div key={p.id} className="space-y-1">
                     <div
-                      key={p.id}
                       id={p.id}
                       className={`bg-gray-50 border rounded px-3 py-2 text-sm flex flex-col sm:flex-row sm:items-center gap-2 ${
                         pendientePenales === p.id ? 'border-amber-400 ring-1 ring-amber-400/60' : 'border-gray-200'
@@ -320,9 +363,47 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                             className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm"
                           />
                           {entradaEmpate && selectPenales(p)}
+                          <button
+                            type="button"
+                            onClick={() => setMostrarGoleadores({ ...mostrarGoleadores, [p.id]: !mostrarGoleadores[p.id] })}
+                            className="px-2 py-1 text-xs border border-gray-300 text-gray-600 rounded-md hover:bg-gray-50 transition active:scale-[0.98]"
+                          >
+                            + Goleadores
+                          </button>
                           <button onClick={() => capturarResultado(p.id)} className="px-2 py-1 text-xs bg-navy text-white rounded-md transition-transform active:scale-[0.98]">Guardar</button>
                         </div>
                       )}
+                    </div>
+                    {!p.jugado && mostrarGoleadores[p.id] && (
+                      <div className="bg-white border border-gray-200 rounded px-3 py-2 grid sm:grid-cols-2 gap-3 text-xs">
+                        {(['local', 'visitante'] as const).map((lado) => (
+                          <div key={lado} className="space-y-1">
+                            <span className="block text-gray-500 font-semibold">
+                              Goles de {lado === 'local' ? (p.localNombre ?? 'local') : (p.visitanteNombre ?? 'visitante')}
+                            </span>
+                            {(golDetalle[p.id]?.[lado] ?? []).map((f, i) => (
+                              <div key={i} className="flex items-center gap-1">
+                                <input
+                                  value={f.jugador}
+                                  onChange={(e) => actualizarGolDetalle(p.id, lado, i, 'jugador', e.target.value)}
+                                  placeholder="Jugador"
+                                  className="flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs"
+                                />
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={f.goles}
+                                  onChange={(e) => actualizarGolDetalle(p.id, lado, i, 'goles', e.target.value)}
+                                  className="w-14 rounded-md border border-gray-300 px-2 py-1 text-xs"
+                                />
+                                <button type="button" onClick={() => quitarGolDetalle(p.id, lado, i)} className="text-red-600 hover:text-red-700 px-1">Quitar</button>
+                              </div>
+                            ))}
+                            <button type="button" onClick={() => agregarGolDetalle(p.id, lado)} className="text-navy font-semibold hover:underline">+ Agregar</button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     </div>
                   );
                 })}

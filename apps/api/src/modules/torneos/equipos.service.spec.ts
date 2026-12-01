@@ -95,4 +95,35 @@ describe('EquiposService', () => {
       expect(res.find((e) => e.id === 'e2')!.cuotaPagada).toBe(false);
     });
   });
+
+  describe('estadoCuenta', () => {
+    it('filtra por torneoId y/o equipoId al consultar equipos', async () => {
+      mockPrisma.equipo.findMany.mockResolvedValue([]);
+      await service.estadoCuenta({ torneoId: 't1', equipoId: 'e1' });
+      expect(mockPrisma.equipo.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { torneoId: 't1', id: 'e1' } }),
+      );
+    });
+
+    it('devuelve monto/estado/fechas del ultimo pago, o null si el equipo no tiene pago', async () => {
+      mockPrisma.equipo.findMany.mockResolvedValue([
+        { id: 'e1', torneoId: 't1', nombre: 'A', torneo: { nombre: 'Apertura' } },
+        { id: 'e2', torneoId: 't1', nombre: 'B', torneo: { nombre: 'Apertura' } },
+      ]);
+      mockPrisma.pago.findMany.mockResolvedValue([
+        { referenciaId: 'e1', montoQ: '100', estado: EstadoPago.COMPLETADO, creadoEn: new Date('2026-01-01'), confirmadoEn: new Date('2026-01-02') },
+      ]);
+
+      const res = await service.estadoCuenta({ torneoId: 't1' });
+      const e1 = res.find((f) => f.equipoId === 'e1')!;
+      expect(e1.montoQ).toBe(100);
+      expect(e1.estado).toBe(EstadoPago.COMPLETADO);
+      expect(e1.confirmadoEn).toBe(new Date('2026-01-02').toISOString());
+
+      const e2 = res.find((f) => f.equipoId === 'e2')!;
+      expect(e2.montoQ).toBe(0);
+      expect(e2.estado).toBeNull();
+      expect(e2.creadoEn).toBeNull();
+    });
+  });
 });

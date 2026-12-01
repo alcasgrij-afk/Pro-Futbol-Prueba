@@ -3,7 +3,7 @@ import { EstadoPago, TipoPagoReferencia } from '@prisma/client';
 import { GatewayPago } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PagosService } from '../pagos/pagos.service';
-import { EquipoDTO } from '@profutbol/shared-types';
+import { EquipoDTO, EstadoCuentaEquipoDTO } from '@profutbol/shared-types';
 
 @Injectable()
 export class EquiposService {
@@ -12,13 +12,14 @@ export class EquiposService {
     private readonly pagosService: PagosService,
   ) {}
 
-  private aDTO(e: { id: string; torneoId: string; nombre: string; capitanNombre: string | null; capitanTelefono: string | null; creadoEn: Date }, cuotaPagada: boolean): EquipoDTO {
+  private aDTO(e: { id: string; torneoId: string; nombre: string; capitanNombre: string | null; capitanTelefono: string | null; porteroNombre: string | null; creadoEn: Date }, cuotaPagada: boolean): EquipoDTO {
     return {
       id: e.id,
       torneoId: e.torneoId,
       nombre: e.nombre,
       capitanNombre: e.capitanNombre,
       capitanTelefono: e.capitanTelefono,
+      porteroNombre: e.porteroNombre,
       cuotaPagada,
       creadoEn: e.creadoEn.toISOString(),
     };
@@ -34,6 +35,7 @@ export class EquiposService {
     nombre: string;
     capitanNombre?: string;
     capitanTelefono?: string;
+    porteroNombre?: string;
     jugadores?: unknown;
     gateway?: GatewayPago;
   }) {
@@ -61,6 +63,7 @@ export class EquiposService {
         nombre: input.nombre,
         capitanNombre: input.capitanNombre,
         capitanTelefono: input.capitanTelefono,
+        porteroNombre: input.porteroNombre,
         jugadores: (input.jugadores as object) ?? undefined,
       },
     });
@@ -96,5 +99,42 @@ export class EquiposService {
     const pagados = new Set(pagos.map((p) => p.referenciaId));
 
     return equipos.map((e) => this.aDTO(e, pagados.has(e.id)));
+  }
+
+  /**
+   * Estado de cuenta de la cuota de inscripcion por equipo, con fecha y monto
+   * reales (no solo el booleano de listarDeTorneo). Filtrable por torneo y/o
+   * equipo; sin filtros, devuelve todos los equipos de todos los torneos.
+   */
+  async estadoCuenta(filtros: { torneoId?: string; equipoId?: string } = {}): Promise<EstadoCuentaEquipoDTO[]> {
+    const equipos = await this.prisma.equipo.findMany({
+      where: {
+        ...(filtros.torneoId ? { torneoId: filtros.torneoId } : {}),
+        ...(filtros.equipoId ? { id: filtros.equipoId } : {}),
+      },
+      include: { torneo: { select: { nombre: true } } },
+      orderBy: { creadoEn: 'asc' },
+    });
+    if (equipos.length === 0) return [];
+
+    const pagos = await this.prisma.pago.findMany({
+      where: { tipoReferencia: TipoPagoReferencia.EQUIPO, referenciaId: { in: equipos.map((e) => e.id) } },
+      orderBy: { creadoEn: 'desc' },
+    });
+    const pagoPorEquipo = new Map(pagos.map((p) => [p.referenciaId, p]));
+
+    return equipos.map((e) => {
+      const pago = pagoPorEquipo.get(e.id);
+      return {
+        equipoId: e.id,
+        equipoNombre: e.nombre,
+        torneoId: e.torneoId,
+        torneoNombre: e.torneo.nombre,
+        montoQ: pago ? Number(pago.montoQ) : 0,
+        estado: pago?.estado ?? null,
+        creadoEn: pago ? pago.creadoEn.toISOString() : null,
+        confirmadoEn: pago?.confirmadoEn ? pago.confirmadoEn.toISOString() : null,
+      };
+    });
   }
 }

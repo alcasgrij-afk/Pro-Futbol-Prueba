@@ -77,4 +77,41 @@ describe('PartidosService', () => {
     expect(res.bracket).toEqual({ tipo: 'sin_cambios' });
     expect(mockFixtureService.generarRondaSiguiente).not.toHaveBeenCalled();
   });
+
+  describe('detalle de goleadores', () => {
+    it('lanza si la suma de golesLocalDetalle no coincide con golesLocal', async () => {
+      mockPrisma.partido.findUnique.mockResolvedValue({ id: 'p1', torneoId: 't1' });
+      mockPrisma.torneo.findUnique.mockResolvedValue({ id: 't1', formato: 'LIGA' });
+      await expect(
+        service.capturarResultado({
+          partidoId: 'p1',
+          golesLocal: 2,
+          golesVisitante: 0,
+          golesLocalDetalle: [{ jugador: 'Juan', goles: 1 }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('guarda el detalle cuando la suma coincide', async () => {
+      mockPrisma.partido.findUnique.mockResolvedValue({ id: 'p1', torneoId: 't1' });
+      mockPrisma.partido.update.mockResolvedValue({ id: 'p1', golesLocal: 2, golesVisitante: 0 });
+      mockPrisma.torneo.findUnique.mockResolvedValue({ id: 't1', formato: 'LIGA' });
+
+      await service.capturarResultado({
+        partidoId: 'p1',
+        golesLocal: 2,
+        golesVisitante: 0,
+        golesLocalDetalle: [{ jugador: 'Juan', goles: 1 }, { jugador: 'Pedro', goles: 1 }],
+      });
+
+      expect(mockPrisma.partido.update).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        data: {
+          golesLocal: 2,
+          golesVisitante: 0,
+          golesLocalDetalle: [{ jugador: 'Juan', goles: 1 }, { jugador: 'Pedro', goles: 1 }],
+        },
+      });
+    });
+  });
 });

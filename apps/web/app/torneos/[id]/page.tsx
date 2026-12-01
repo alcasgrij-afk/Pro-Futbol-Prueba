@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from 'react';
 import Link from 'next/link';
-import { FormatoTorneo, EquipoDTO, PartidoDTO, PosicionDTO, TorneoDTO } from '@profutbol/shared-types';
+import { FormatoTorneo, EquipoDTO, PartidoDTO, PosicionDTO, TorneoDTO, GoleadorDTO, PorteroDTO } from '@profutbol/shared-types';
 import { api } from '../../../lib/api-client';
 import SiteHeader from '../../../components/public/SiteHeader';
 import EstadoTorneoBadge from '../../../components/EstadoTorneoBadge';
@@ -13,6 +13,8 @@ export default function TorneoDetallePage({ params }: { params: Promise<{ id: st
   const [equipos, setEquipos] = useState<EquipoDTO[]>([]);
   const [partidos, setPartidos] = useState<PartidoDTO[]>([]);
   const [tabla, setTabla] = useState<PosicionDTO[]>([]);
+  const [goleadores, setGoleadores] = useState<GoleadorDTO[]>([]);
+  const [porteros, setPorteros] = useState<PorteroDTO[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -25,6 +27,8 @@ export default function TorneoDetallePage({ params }: { params: Promise<{ id: st
         setTabla(t.tabla);
       })
       .catch((e) => setError(e.message));
+    api.obtenerGoleadores(id).then(setGoleadores).catch(() => setGoleadores([]));
+    api.obtenerPorteros(id).then(setPorteros).catch(() => setPorteros([]));
   }, [id]);
 
   const agrupados = [...partidos].reduce(
@@ -117,6 +121,34 @@ export default function TorneoDetallePage({ params }: { params: Promise<{ id: st
                 </table>
               </div>
             )}
+          </section>
+        )}
+
+        {goleadores.length > 0 && (
+          <section>
+            <h2 className="font-semibold mb-3">Goleadores</h2>
+            <ol className="space-y-1">
+              {goleadores.map((g, i) => (
+                <li key={`${g.equipoNombre}-${g.jugador}`} className="bg-white/5 border border-white/10 rounded px-3 py-2 text-sm flex items-center justify-between">
+                  <span>{i + 1}. {g.jugador} <span className="text-white/60">({g.equipoNombre})</span></span>
+                  <span className="font-bold">{g.goles}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {porteros.length > 0 && (
+          <section>
+            <h2 className="font-semibold mb-3">Mejor arquero</h2>
+            <ol className="space-y-1">
+              {porteros.map((p, i) => (
+                <li key={`${p.equipoNombre}-${p.porteroNombre}`} className="bg-white/5 border border-white/10 rounded px-3 py-2 text-sm flex items-center justify-between">
+                  <span>{i + 1}. {p.porteroNombre} <span className="text-white/60">({p.equipoNombre})</span></span>
+                  <span className="font-bold">{p.golesContra} GC</span>
+                </li>
+              ))}
+            </ol>
           </section>
         )}
       </main>

@@ -1,4 +1,4 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsDateString, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 /**
  * Cuerpo del POST /chat/mensajes. `sessionId` es opcional: si el cliente
@@ -22,4 +22,9 @@ export class MensajeChatDto {
   @IsOptional()
   @IsDateString({}, { message: 'La fecha debe tener formato YYYY-MM-DD.' })
   fecha?: string;
+
+  /** Casilla "acepto los términos y condiciones" marcada en el paso de contacto. */
+  @IsOptional()
+  @IsBoolean()
+  aceptaTerminos?: boolean;
 }

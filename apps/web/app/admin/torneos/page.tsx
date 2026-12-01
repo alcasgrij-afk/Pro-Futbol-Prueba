@@ -56,7 +56,12 @@ export default function AdminTorneosPage() {
   return (
     <div className="space-y-8">
       <section>
-        <h1 className="text-2xl font-bold mb-6">Torneos</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold">Torneos</h1>
+          <Link href="/admin/torneos/estado-cuenta" className="px-3 py-1.5 border border-gray-300 text-gray-700 rounded-md font-semibold text-sm hover:bg-gray-50 transition active:scale-[0.98]">
+            Estado de cuenta
+          </Link>
+        </div>
 
         <h2 className="font-semibold mb-3">Lista de torneos</h2>
         {cargando && <p className="text-gray-500">Cargando...</p>}

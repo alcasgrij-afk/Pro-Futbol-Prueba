@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -290,7 +290,7 @@ export const api = {
     return request<TorneoDTO>('/torneos', { method: 'POST', body: JSON.stringify(body) });
   },
 
-  inscribirEquipo: (torneoId: string, datos: { nombre: string; capitanNombre?: string; capitanTelefono?: string; jugadores?: string[] }) =>
+  inscribirEquipo: (torneoId: string, datos: { nombre: string; capitanNombre?: string; capitanTelefono?: string; porteroNombre?: string; jugadores?: string[] }) =>
     request<{ equipo: EquipoDTO; redirectUrl: string | null; paymentId: string | null }>(`/torneos/${torneoId}/equipos`, {
       method: 'POST',
       body: JSON.stringify(datos),
@@ -298,11 +298,31 @@ export const api = {
 
   generarFixture: (torneoId: string) => request<PartidoDTO[]>(`/torneos/${torneoId}/fixture`, { method: 'POST' }),
 
-  capturarResultado: (torneoId: string, datos: { partidoId: string; golesLocal?: number; golesVisitante?: number; penalesGanadorId?: string }) =>
-    request<{ partido: PartidoDTO; bracket: BracketResultado }>(`/torneos/${torneoId}/resultados`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  capturarResultado: (
+    torneoId: string,
+    datos: {
+      partidoId: string;
+      golesLocal?: number;
+      golesVisitante?: number;
+      penalesGanadorId?: string;
+      golesLocalDetalle?: { jugador: string; goles: number }[];
+      golesVisitanteDetalle?: { jugador: string; goles: number }[];
+    },
+  ) => request<{ partido: PartidoDTO; bracket: BracketResultado }>(`/torneos/${torneoId}/resultados`, { method: 'PATCH', body: JSON.stringify(datos) }),
 
   cambiarEstadoTorneo: (torneoId: string, estado: EstadoTorneo) =>
     request<TorneoDTO>(`/torneos/${torneoId}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
+
+  obtenerGoleadores: (torneoId: string) => request<GoleadorDTO[]>(`/torneos/${torneoId}/goleadores`),
+
+  obtenerPorteros: (torneoId: string) => request<PorteroDTO[]>(`/torneos/${torneoId}/porteros`),
+
+  obtenerEstadoCuentaTorneos: (filtros: { torneoId?: string; equipoId?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filtros.torneoId) params.set('torneoId', filtros.torneoId);
+    if (filtros.equipoId) params.set('equipoId', filtros.equipoId);
+    return request<EstadoCuentaEquipoDTO[]>(`/torneos/estado-cuenta?${params.toString()}`);
+  },
 
   // ---- Academia (Fase 4) ----
 
