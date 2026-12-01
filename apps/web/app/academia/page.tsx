@@ -19,9 +19,10 @@ const HORARIOS = [
 export default function AcademiaPage() {
   return (
     <div className="min-h-screen bg-white text-[#122447]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:text-navy focus:px-3 focus:py-2 rounded">Saltar al contenido</a>
       <SiteHeader />
 
-      <main>
+      <main id="main">
         {/* Hero */}
         <section className="relative overflow-hidden bg-gradient-to-br from-[#0a3d7d] to-[#0f59b3]">
           <div className="max-w-[1180px] mx-auto px-6 py-20 grid lg:grid-cols-2 gap-12 items-center">

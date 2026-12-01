@@ -32,9 +32,10 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-white text-[#122447]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:text-navy focus:px-3 focus:py-2 rounded">Saltar al contenido</a>
       <SiteHeader />
 
-      <main>
+      <main id="main">
         {/* Hero */}
         <section id="inicio" className="relative min-h-[560px] flex items-center overflow-hidden">
           <Image
@@ -168,7 +169,6 @@ export default function LandingPage() {
         <section id="precios" className="py-20 px-6 bg-gradient-to-br from-[#0a3d7d] to-[#0f59b3]">
           <div className="max-w-[1180px] mx-auto">
             <div className="text-center max-w-[600px] mx-auto mb-14">
-              <p className="text-[13px] font-bold text-[#d8b32d] mb-3 tracking-wide">Precios</p>
               <h2 className="text-3xl font-bold text-white mb-4">Planes y tarifas</h2>
               <p className="text-[#cde8ff] leading-relaxed">Elige la opción que mejor se adapte a ti.</p>
             </div>
@@ -180,7 +180,7 @@ export default function LandingPage() {
               ].map((plan) => {
                 const precio = precioDe(plan.tipo);
                 return (
-                  <div key={plan.tipo} className="bg-white rounded-[22px] p-8 shadow-[0_18px_40px_rgba(6,32,70,.35)] border-t-4 border-[#d8b32d]">
+                  <div key={plan.tipo} className="bg-white rounded-[22px] p-8 shadow-[0_18px_40px_rgba(6,32,70,.35)]">
                     <h3 className="text-lg font-bold text-[#0a3d7d] mb-1">{plan.title}</h3>
                     <p className="text-xs text-[#5b6b85] mb-3">{plan.nota}</p>
                     <div className="text-[34px] font-bold text-[#0f59b3] leading-none">
@@ -267,7 +267,7 @@ export default function LandingPage() {
                       </svg>
                     </div>
                     <div>
-                      <h4 className="font-semibold text-[15px] text-[#0a3d7d] mb-1">{info.title}</h4>
+                      <h3 className="font-semibold text-[15px] text-[#0a3d7d] mb-1">{info.title}</h3>
                       <p className="text-sm text-[#5b6b85] leading-relaxed whitespace-pre-line">{info.desc}</p>
                     </div>
                   </div>

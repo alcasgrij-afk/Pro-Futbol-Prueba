@@ -6,6 +6,15 @@ body {
   @apply bg-gray-50 text-gray-800;
 }
 
+/* Evita palabras huerfanas en la ultima linea de parrafos/encabezados
+   (soporte nativo Chrome/Safari; sin efecto en otros navegadores). */
+p {
+  text-wrap: pretty;
+}
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
 /* El landing tiene un header sticky (~72px); sin esto los anchors (#reservar,
    #canchas, etc.) dejan el titulo de la seccion tapado detras del header. */
 html {

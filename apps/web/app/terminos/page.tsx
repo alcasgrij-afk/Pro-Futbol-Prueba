@@ -10,9 +10,10 @@ export const metadata: Metadata = {
 export default function TerminosPage() {
   return (
     <div className="min-h-screen bg-white text-[#122447]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:text-navy focus:px-3 focus:py-2 rounded">Saltar al contenido</a>
       <SiteHeader />
 
-      <main className="max-w-[820px] mx-auto px-6 py-16">
+      <main id="main" className="max-w-[820px] mx-auto px-6 py-16">
         <h1 className="text-3xl sm:text-4xl font-bold text-[#0a3d7d] mb-2">Términos y condiciones</h1>
         <p className="text-sm text-[#5b6b85] mb-10">
           Última actualización: estas condiciones están en revisión por el equipo de Pro Futbol Antigua y pueden

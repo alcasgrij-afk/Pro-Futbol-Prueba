@@ -68,7 +68,7 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#7f99c7]">
+        <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#9fb6de]">
           <span>© 2026 Pro Futbol Antigua. Todos los derechos reservados.</span>
           <span>Hecho con ⚽ en Antigua Guatemala</span>
         </div>

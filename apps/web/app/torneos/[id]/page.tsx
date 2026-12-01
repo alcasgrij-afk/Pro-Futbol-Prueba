@@ -45,8 +45,9 @@ export default function TorneoDetallePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="min-h-screen bg-navy text-white">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:text-navy focus:px-3 focus:py-2 rounded">Saltar al contenido</a>
       <SiteHeader />
-      <main className="p-6 max-w-4xl mx-auto space-y-8">
+      <main id="main" className="p-6 max-w-4xl mx-auto space-y-8">
         <Link href="/torneos" className="text-sm underline underline-offset-2 text-white/70">Volver a torneos</Link>
 
         <div>
