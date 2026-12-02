@@ -6,6 +6,7 @@ import { api, ApiError } from '../../../lib/api-client';
 import { hoyISOAnios } from '../../../lib/fechas';
 import { calcularStatsReservas, formatQ } from '../../../lib/reservas-stats';
 import ConfirmarModal from '../../../components/ConfirmarModal';
+import DateStepper from '../../../components/DateStepper';
 import Skeleton from '../../../components/Skeleton';
 import StatCard from '../../../components/StatCard';
 
@@ -129,15 +130,12 @@ export default function ReservasPage() {
       {/* --- Encabezado y selector de fecha --- */}
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-bold text-navy">Resumen diario</h1>
-        <input
-          type="date"
-          aria-label="Fecha de reservas"
-          value={fecha}
+        <DateStepper
+          fecha={fecha}
+          onCambiar={setFecha}
           min={hoyISOAnios(-60)}
           max={hoyISOAnios(20)}
-          onChange={(e) => setFecha(e.target.value)}
-          suppressHydrationWarning
-          className="min-h-11 rounded-md border border-gray-500 px-3 text-sm"
+          ariaLabel="Fecha de reservas"
         />
       </div>
 

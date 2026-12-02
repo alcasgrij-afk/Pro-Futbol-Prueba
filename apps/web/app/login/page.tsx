@@ -2,7 +2,7 @@
 
 import { Suspense, useState, FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { api, guardarToken, ApiError } from '../../lib/api-client';
+import { api, guardarToken, guardarUsuario, ApiError } from '../../lib/api-client';
 
 function LoginForm() {
   const router = useRouter();
@@ -22,6 +22,7 @@ function LoginForm() {
     try {
       const respuesta = await api.login(email, password);
       guardarToken(respuesta.accessToken, respuesta.refreshToken);
+      guardarUsuario(respuesta.usuario);
       router.push('/admin');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo iniciar sesion.');

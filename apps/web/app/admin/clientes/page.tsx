@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { ClienteListadoDTO } from '@profutbol/shared-types';
-import { ApiError, api } from '../../../lib/api-client';
+import { RolUsuario, type ClienteListadoDTO } from '@profutbol/shared-types';
+import { ApiError, api, obtenerUsuario } from '../../../lib/api-client';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import Skeleton from '../../../components/Skeleton';
 
 const FORM_VACIO = { nombre: '', telefono: '', email: '', dpi: '' };
 
 export default function ClientesPage() {
+  // Fallback ADMIN: igual criterio que AdminLayout, ver nota ahi.
+  const [esAdmin, setEsAdmin] = useState(true);
+  useEffect(() => setEsAdmin((obtenerUsuario()?.rol ?? RolUsuario.ADMIN) === RolUsuario.ADMIN), []);
+
   const [clientes, setClientes] = useState<ClienteListadoDTO[]>([]);
   const [cargando, setCargando] = useState(true);
   const [q, setQ] = useState('');
@@ -274,12 +278,14 @@ export default function ClientesPage() {
                     >
                       Editar
                     </button>
-                    <button
-                      onClick={() => (c.esValorado ? setQuitandoVip(c) : setOtorgandoVip(c))}
-                      className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 hover:bg-amber-100"
-                    >
-                      {c.esValorado ? 'Quitar VIP' : 'Otorgar VIP'}
-                    </button>
+                    {esAdmin && (
+                      <button
+                        onClick={() => (c.esValorado ? setQuitandoVip(c) : setOtorgandoVip(c))}
+                        className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 hover:bg-amber-100"
+                      >
+                        {c.esValorado ? 'Quitar VIP' : 'Otorgar VIP'}
+                      </button>
+                    )}
                     <button
                       onClick={() => setDesactivando(c)}
                       className="text-xs font-semibold text-white bg-red-600 rounded px-2 py-1 hover:bg-red-700 active:scale-[0.98]"

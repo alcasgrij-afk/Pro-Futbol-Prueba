@@ -6,7 +6,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { CalendarBlank, ChartBar, CreditCard, GraduationCap, House, Storefront, Trophy, Users, Wallet } from '@phosphor-icons/react';
-import { borrarToken, obtenerToken } from '../lib/api-client';
+import { RolUsuario } from '@profutbol/shared-types';
+import { borrarToken, obtenerToken, obtenerUsuario } from '../lib/api-client';
 
 const NAV = [
   { href: '/admin', label: 'Inicio', icon: House, exacto: true },
@@ -33,14 +34,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const [listo, setListo] = useState(false);
+  // Fallback ADMIN: sesiones creadas antes de este cambio no tienen rol
+  // guardado todavia. Mantiene el nav visible como hoy hasta el proximo
+  // login; el bloqueo real ya lo hace el backend (@Roles), esto es solo UI.
+  const [rol, setRol] = useState<RolUsuario>(RolUsuario.ADMIN);
 
   useEffect(() => {
     if (!obtenerToken()) {
       router.replace('/login?session=required');
       return;
     }
+    setRol(obtenerUsuario()?.rol ?? RolUsuario.ADMIN);
     setListo(true);
   }, [router]);
+
+  const navVisible = NAV.filter((item) => item.href !== '/admin/reportes' || rol === RolUsuario.ADMIN);
 
   function cerrarSesion() {
     borrarToken();
@@ -60,7 +68,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Image src="/profutbollogo.png" alt="Pro Futbol Antigua" width={453} height={162} className="h-14 w-auto" priority />
             </div>
             <nav className="flex-1 px-4 space-y-1">
-              {NAV.map(({ href, label, icon: Icon, exacto }) => {
+              {navVisible.map(({ href, label, icon: Icon, exacto }) => {
                 const activo = esActivo(pathname, href, exacto);
                 return (
                   <Link
@@ -89,7 +97,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Image src="/profutbollogo.png" alt="Pro Futbol Antigua" width={453} height={162} className="h-7 w-auto" />
           </Link>
           <nav className="flex gap-4 text-xs overflow-x-auto">
-            {NAV.map(({ href, label, exacto }) => (
+            {navVisible.map(({ href, label, exacto }) => (
               <Link
                 key={href}
                 href={href}

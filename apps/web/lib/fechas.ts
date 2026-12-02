@@ -23,6 +23,12 @@ export function hoyISODias(desplazo: number): string {
   d.setDate(d.getDate() + desplazo);
   return aISO(d);
 }
+
+/** Desplaza una fecha ISO arbitraria N dias (negativo = atras). */
+export function sumarDias(fechaISO: string, n: number): string {
+  const [anio, mes, dia] = fechaISO.split('-').map(Number);
+  return aISO(new Date(anio, mes - 1, dia + n));
+}
 /**
  * Rango de la semana (lunes a domingo) que contiene a `fechaISO`. Lo usa el
  * cierre de caja: dia/semana/mes son el mismo reporte con distinto rango.

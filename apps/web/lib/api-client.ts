@@ -4,6 +4,7 @@ import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO,
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
+const USUARIO_KEY = 'profutbol_usuario';
 
 export function guardarToken(token: string, refreshToken?: string) {
   if (typeof window === 'undefined') return;
@@ -25,6 +26,21 @@ export function borrarToken() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(USUARIO_KEY);
+}
+
+export function guardarUsuario(usuario: LoginResponse['usuario']) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
+}
+
+export function obtenerUsuario(): LoginResponse['usuario'] | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return JSON.parse(localStorage.getItem(USUARIO_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
 }
 
 // El access token dura 15 minutos (JWT_ACCESS_EXPIRES_IN); sin esto, cualquier

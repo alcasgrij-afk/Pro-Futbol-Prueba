@@ -5,6 +5,7 @@ import { EstadoReserva, FormaPago, GatewayPago, MotivoCancelacion, TipoCancha, T
 import { api, ApiError, type PagoDetalle } from '../../../lib/api-client';
 import { hoyISO } from '../../../lib/fechas';
 import ConfirmarModal from '../../../components/ConfirmarModal';
+import DateStepper from '../../../components/DateStepper';
 import ReciboImprimible from '../../../components/ReciboImprimible';
 import CobrarSaldoModal from '../../../components/CobrarSaldoModal';
 import ClimaModal from '../../../components/ClimaModal';
@@ -258,15 +259,7 @@ export default function CajaPage() {
               </button>
             ))}
           </div>
-          <input
-            type="date"
-            aria-label="Fecha"
-            value={fecha}
-            min={hoyISO()}
-            onChange={(e) => setFecha(e.target.value)}
-            suppressHydrationWarning
-            className="min-h-11 rounded-md border border-gray-500 px-3 text-sm"
-          />
+          <DateStepper fecha={fecha} onCambiar={setFecha} min={hoyISO()} ariaLabel="Fecha" />
         </div>
       </div>
 
