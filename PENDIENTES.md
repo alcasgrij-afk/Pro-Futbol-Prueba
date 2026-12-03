@@ -39,6 +39,78 @@ abiertos, no un incidente de producción:
   `@typescript-eslint/parser` (agruparlo con el major de ESLint) — no
   hecho todavía, pendiente de que se pida explícitamente.
 
+## En diseño (2026-12-03): Inventario + códigos de cargo (sub-proyecto 3)
+
+Scope definido vía brainstorming, spec escrita (sin commitear aún —
+pendiente de revisión del usuario): `docs/superpowers/specs/2026-12-03-inventario-codigos-cargo-design.md`.
+Agrega stock real a `Producto` (bloquea venta si no hay stock, restaura en
+anulación completa), un modelo nuevo `ItemEquipo` para gear que no se vende
+(balones, conos, uniformes — solo conteo, sin check-out/check-in), un log de
+movimientos (`MovimientoInventario`, mismo patrón polimórfico que
+`Pago`/`Reembolso`) y un campo `codigo` en `ConceptoPago` para reportes
+internos. Sin plan de implementación todavía — siguiente paso es
+`writing-plans` una vez el usuario apruebe la spec. Sub-proyecto 4 (Reservas
+UX fixes) sigue en la cola, aún sin explorar.
+
+## Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)
+
+- **Método de pago `TRANSFERENCIA`** agregado a los cobros en sede (reserva,
+  abono, manual, mensualidad de academia).
+- **Nuevo modelo `Reembolso`** (polimórfico `tipoReferencia`/`referenciaId`,
+  igual patrón que `Pago`) para ventas anuladas y reservas canceladas con
+  pago, restringido a `EFECTIVO`|`TARJETA`.
+- **Lista "Ventas de hoy"** con acción de anular/reembolsar — no existía
+  ninguna UI para esto antes.
+- Selector de método de reembolso en los flujos reales de cancelación de
+  reserva pagada (Eliminar y Caso especial: clima en Caja).
+- Cierre de caja netea los reembolsos contra el ingreso (Excel, PDF y panel
+  web).
+- `VentasService.anular` exige `metodoPago` y crea el `Reembolso`, con
+  guarda de idempotencia (venta ya anulada → 400). `PagosService.reembolsarReserva`
+  análogo para reservas, con motivo opcional (CLIMA/OTRO).
+- Spec en `docs/superpowers/plans/2026-12-03-pagos-devoluciones.md` (commit
+  `3579f80`), implementación en commit `8141365`.
+- **⚠️ Pendiente antes de que esto esté vivo en producción:** la migración
+  `20261203120000_pagos_devoluciones` fue verificada pero nunca aplicada (sin
+  Postgres disponible en el sandbox donde se escribió) — correr
+  `npx prisma migrate deploy && npx prisma generate` en `apps/api` contra la
+  DB real antes/durante el deploy, o la API revienta en `prisma.reembolso`
+  en runtime.
+- **⚠️ Sin verificar:** GitHub reportó una alerta nueva de Dependabot tras
+  este push — no se pudo chequear en esta sesión (`gh` no está instalado ni
+  en bash ni en PowerShell en esta máquina). Revisar manualmente en GitHub →
+  Security, o instalar `gh`.
+- **Rulings tomados durante la implementación, documentados pero no
+  corregidos aquí:**
+  - El filtro "hoy" de "Ventas de hoy" hereda el mismo gap UTC/local ya
+    conocido de `listarGastos`/`cierre()` (ver sección 6).
+  - El tipo del parámetro de refund en `VentasService.anular` es un objeto
+    inline en vez de la clase DTO — coincide con el estilo ya usado en el
+    resto de ese servicio (house style, no deuda).
+  - Las escrituras de reembolso (crear `Reembolso` + mutar estado) no están
+    en una transacción DB (ver sección 6) — ventana de falla de baja
+    probabilidad, no se complicó ahora.
+  - Dos nits de UX sin tocar: el selector de método de reembolso queda con
+    un default obsoleto si el modal se reabre, y un campo de monto de
+    reembolso vacío cae en silencio al monto completo. Ninguno es un bug de
+    corrección, quedan pendientes de pulido.
+
+## Resuelto (2026-12-02, módulo Uniformes)
+
+- **Nuevo módulo `/admin/uniformes`** — pedidos de camiseta (número, nombre,
+  talla, nombre de espalda) con guante/balón opcionales, dos etapas de
+  entrega (recibido de MR → entregado al padre), orden de compra en Excel
+  para MR con los pedidos pendientes, y dos reportes imprimibles (recibidos
+  de MR, entregados a padres).
+- Backend: modelo Prisma + migración, servicio y controlador
+  (`@Roles(ADMIN, RECEPCION)`), extiende el `ExcelExportService` ya
+  existente (sin exportador duplicado).
+- Frontend: `api-client` ampliado; página reutiliza el patrón de búsqueda
+  por teléfono de `/admin/caja`; impresión vía `window.print()` igual que el
+  resto del panel.
+- Spec en `docs/superpowers/plans/2026-12-02-uniformes.md` (commit
+  `d1db56b`), implementación en commit `0488771`.
+
 ## Resuelto (2026-10-28, incidente: Vercel fallaba en los últimos 3 deploys)
 
 - **Síntoma:** las últimas 3 producciones a Vercel (`9d15a14`, `1728cec`,
@@ -768,6 +840,8 @@ un techo conocido:
 | `torneos/fixture.service.ts` | Rondas siguientes de eliminación directa se arman manualmente — **resuelto 2026-09-13**: `generarRondaSiguiente` arma rondas 2+ con los ganadores; empates requieren `penalesGanadorId` (selector en el panel admin), sino responde `penalesPendientes` | Si el desempate por penales necesita marcador numérico (goles de penales), guardarlo además del ganador |
 | `apps/web/lib/compartir.ts` (cierre de caja) | Envío por WhatsApp/correo es manual (Web Share API con archivo real en móvil, descarga + link `wa.me` de texto en escritorio) — sin gateway de WhatsApp Business API ni SMTP backend (2026-10-27) | Agregar envío automático desde el backend (job + credenciales de WhatsApp Business API / SMTP) si el negocio necesita que el cierre salga solo, sin que alguien lo comparta a mano |
 | `reservas.service.ts` (abono de reserva) | El saldo pendiente de un abono no tiene vencimiento ni penalidad automática — se cobra cuando el cliente llegue, decisión explícita (2026-10-27) | Si se necesita liberar la reserva por saldo no pagado a tiempo, agregar un job de BullMQ análogo al de liberación por timeout de pago completo |
+| `reportes.service.ts` (filtro "hoy" de "Ventas de hoy") | Hereda el mismo gap UTC/local ya conocido de `listarGastos`/`cierre()` — ventas después de ~18:00 hora GT pueden caer fuera de "hoy" en el servidor (2026-12-03, commit `8141365`) | Aplicar a los tres reportes de una vez el mismo helper de fecha local ya usado en `/reservar`/`ChatWidget`/dashboards (ver fix 2026-09-14) |
+| `ventas.service.ts` (`anular`) / `pagos.service.ts` (`reembolsarReserva`) | Crear el `Reembolso` y mutar el estado no están envueltos en una transacción DB (2026-12-03, commit `8141365`) | Envolver en `prisma.$transaction` si se observa un failure window real — ventana de baja probabilidad, no se complicó ahora |
 
 ---
 
@@ -958,5 +1032,11 @@ verificación en browser.
 | Comando `/update-pendientes` | Reconcilia este archivo bajo demanda (baseline = último commit que tocó `PENDIENTES.md`, agrega filas, commitea) — complementa el hook de `SessionStart` para cuando no dispara (ej. sesión iniciada fuera del repo) | ✅ resuelto (2026-11-23, commits `070a994`/`2c2bac3`): solo commitea, push queda a criterio del usuario |
 | `PRODUCT.md`/`DESIGN.md` (Impeccable) + fixes de crítica de `/admin/caja/productos` | Captura de producto/sistema de diseño (3 zonas: público/admin/superadmin) vía `impeccable init`+`document`; crítica dual-agent encontró 4 P1 (cash "Exacto" se desincroniza, Tarjeta sin validación proactiva, sin confirmación de venta en pantalla, badges/placeholders bajo WCAG AA) + 1 P2 (catálogo compite con cobro) — todos corregidos | ✅ resuelto (2026-11-23, commit `dfd410b`): verificado en vivo con Playwright (login real), tsc+lint limpios |
 | Vulnerabilidades de Dependabot (js-yaml, multer, postcss) | `npm audit fix` sin breaking changes para js-yaml/multer; `postcss` fijado a `^8.5.33` vía override (sin forzar `next` a v16, para no repetir el incidente de Vercel de `next` hoisteado) — requirió reinstalación limpia (node_modules+lockfile) para que el override cascara a la copia interna de `next` | ✅ resuelto (2026-11-23, commit `f413465`): build completo + 170/170 tests tras regenerar cliente de Prisma; queda 1 residual (`minimatch` vía `@swc/cli`/`@nestjs/cli`, moderate, solo dev-tooling, fix disponible es downgrade — diferido) |
+| Hallazgos de audit Impeccable en `/home` | Contraste WCAG AA (footer, eyebrow "Precios"), heading h4→h3 en tarjetas de info, skip-link en 4 páginas públicas que no lo tenían, text-wrap pretty/balance global | ✅ resuelto (2026-11-30, commit `a2822f4`): detector Impeccable limpio, tsc+lint limpios |
+| `npm ci` fallaba en CI (`@swc/helpers` desincronizado) | Lockfile fijaba 0.5.15 en raíz pero algo (vía next) pedía 0.5.24; `npm ci` exige lock/package.json en sync exacto (a diferencia de `npm install`, por eso no se detectaba local) | ✅ resuelto (2026-11-30, commit `d035653`): reproducido en clon aislado, 176/176 tests, npm ci/build/prisma deploy verificados en verde |
+| Hallazgos de critique en dashboard hub admin | Renombra "Reservas"→"Resumen diario"/"Caja" (colisión de nombres entre `/admin/caja` y `/reservas`), 3 stat tiles con estado de error explícito, elimina duplicación de categorías, heading landmark, aviso de sesión requerida/conexión lenta en `/login`, extrae helpers compartidos | ✅ resuelto (2026-12-01, commit `028e92c`) |
+| Staff accounts + UI rol-aware + DateStepper | 4 usuarios de staff (2 admin, 2 recepción) creados en local y producción; sidebar oculta "Reportes"/VIP para no-ADMIN (backend ya restringía, esto es solo UI); `DateStepper` con aceleración por press-and-hold en Resumen Diario y Caja | ✅ resuelto (2026-12-02, commit `b1d666e`) |
+| Módulo Uniformes | Pedidos de camiseta (talla/número/nombre/espalda) + guante/balón opcional, dos etapas de entrega (MR→padre), orden de compra Excel para MR, 2 reportes imprimibles | ✅ resuelto (2026-12-02, commit `0488771`, spec `d1db56b`), ver sección nueva "Resuelto (2026-12-02, módulo Uniformes)" |
+| TRANSFERENCIA + Reembolsos (ventas/reservas) | Nuevo método de pago, modelo `Reembolso` polimórfico, lista "Ventas de hoy" con anular/reembolsar, cierre de caja netea reembolsos | ✅ resuelto (2026-12-03, commit `8141365`, spec `3579f80`) — ⚠️ migración `20261203120000_pagos_devoluciones` sin aplicar contra DB real; ⚠️ alerta Dependabot del push sin verificar (`gh` no instalado en esta máquina); ver sección nueva "Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
