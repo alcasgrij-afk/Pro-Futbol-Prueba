@@ -113,6 +113,7 @@ export default function CajaPage() {
   const [climaModal, setClimaModal] = useState<ReservaDTO | null>(null);
   const [saldoModal, setSaldoModal] = useState<ReservaDTO | null>(null);
   const [accionCargando, setAccionCargando] = useState(false);
+  const [metodoReembolso, setMetodoReembolso] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
   const [recibo, setRecibo] = useState<PagoDetalle | null>(null);
   const [reciboNota, setReciboNota] = useState<string | undefined>(undefined);
 
@@ -197,7 +198,11 @@ export default function CajaPage() {
     if (!eliminarModal) return;
     setAccionCargando(true);
     try {
-      await api.cancelarReserva(eliminarModal.id);
+      if ((eliminarModal.pagadoQ ?? 0) > 0) {
+        await api.reembolsarReserva(eliminarModal.id, { metodoPago: metodoReembolso });
+      } else {
+        await api.cancelarReserva(eliminarModal.id);
+      }
       setEliminarModal(null);
       await cargarReservas();
     } catch (err) {
@@ -210,10 +215,14 @@ export default function CajaPage() {
   // Caso especial de clima: se cancela dejando el motivo registrado (CLIMA no
   // cuenta como no-show del cliente ni lleva penalidad). La otra salida del
   // modal es reprogramar, que reusa el flujo de "Modificar" que ya existe.
-  async function cancelarPorClima(reserva: ReservaDTO) {
+  async function cancelarPorClima(reserva: ReservaDTO, metodoPago?: GatewayPago.EFECTIVO | GatewayPago.TARJETA) {
     setAccionCargando(true);
     try {
-      await api.cancelarReserva(reserva.id, MotivoCancelacion.CLIMA);
+      if ((reserva.pagadoQ ?? 0) > 0 && metodoPago) {
+        await api.reembolsarReserva(reserva.id, { metodoPago, motivo: MotivoCancelacion.CLIMA });
+      } else {
+        await api.cancelarReserva(reserva.id, MotivoCancelacion.CLIMA);
+      }
       setClimaModal(null);
       await cargarReservas();
     } catch (err) {
@@ -442,7 +451,7 @@ export default function CajaPage() {
           reserva={climaModal}
           cargando={accionCargando}
           onClose={() => setClimaModal(null)}
-          onCancelar={() => cancelarPorClima(climaModal)}
+          onCancelar={(metodoPago) => cancelarPorClima(climaModal, metodoPago)}
           onReprogramar={() => {
             const reserva = climaModal;
             setClimaModal(null);
@@ -454,12 +463,32 @@ export default function CajaPage() {
       {eliminarModal && (
         <ConfirmarModal
           titulo="Eliminar reserva"
-          mensaje={`Vas a cancelar la reserva de ${eliminarModal.cliente?.nombre ?? 'este cliente'} a las ${eliminarModal.horaInicio}. Esta accion no se puede deshacer.`}
+          mensaje={`Vas a cancelar la reserva de ${eliminarModal.cliente?.nombre ?? 'este cliente'} a las ${eliminarModal.horaInicio}.${
+            (eliminarModal.pagadoQ ?? 0) > 0 ? ` Se reembolsara Q${eliminarModal.pagadoQ}.` : ''
+          } Esta accion no se puede deshacer.`}
           onConfirmar={ejecutarEliminar}
           onCancelar={() => setEliminarModal(null)}
           cargando={accionCargando}
           variante="peligro"
-        />
+        >
+          {(eliminarModal.pagadoQ ?? 0) > 0 && (
+            <label className="block text-xs font-medium text-gray-600">
+              Reembolsar por
+              <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
+                {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMetodoReembolso(m)}
+                    className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoReembolso === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  >
+                    {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                  </button>
+                ))}
+              </div>
+            </label>
+          )}
+        </ConfirmarModal>
       )}
     </div>
 
@@ -469,7 +498,13 @@ export default function CajaPage() {
             titulo="Recibo de cobro — Cancha"
             subtitulo={`${recibo.canchaNombre ?? ''} · ${recibo.fecha?.slice(0, 10) ?? fecha} ${recibo.horaInicio ?? ''}`}
             cliente={{ nombre: recibo.clienteNombre ?? undefined, telefono: recibo.clienteTelefono ?? undefined }}
-            metodoPago={recibo.gateway === GatewayPago.TARJETA ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}` : 'Efectivo'}
+            metodoPago={
+              recibo.gateway === GatewayPago.TARJETA
+                ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}`
+                : recibo.gateway === GatewayPago.TRANSFERENCIA
+                  ? `Transferencia${recibo.codigoAutorizacion ? ` · ref. ${recibo.codigoAutorizacion}` : ''}`
+                  : 'Efectivo'
+            }
             numeroRecibo={recibo.numeroRecibo}
             lineas={[{ label: recibo.canchaNombre ?? 'Reserva de cancha', detalle: 'Reserva de cancha', valor: `Q${recibo.montoQ}` }]}
             totalLabel={reciboNota ? 'Pagado ahora' : 'Total'}
@@ -516,7 +551,7 @@ function CobrarSedeModal({
     horaInicio,
     clienteNombre: '',
     clienteTelefono: '',
-    metodoPago: GatewayPago.EFECTIVO as GatewayPago.EFECTIVO | GatewayPago.TARJETA,
+    metodoPago: GatewayPago.EFECTIVO as GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA,
     codigoAutorizacion: '',
   });
   const [cargando, setCargando] = useState(false);
@@ -587,7 +622,7 @@ function CobrarSedeModal({
         fecha,
         horaInicio: form.horaInicio,
         metodoPago: form.metodoPago,
-        ...(form.metodoPago === GatewayPago.TARJETA ? { codigoAutorizacion: form.codigoAutorizacion } : {}),
+        ...(form.metodoPago !== GatewayPago.EFECTIVO && form.codigoAutorizacion ? { codigoAutorizacion: form.codigoAutorizacion } : {}),
         ...(aplicarGratis ? { gratis: true } : {}),
         ...(esAbono && !aplicarGratis ? { montoQ: abonoNumero } : {}),
       });
@@ -667,14 +702,14 @@ function CobrarSedeModal({
         <label className="block text-xs font-medium text-gray-600">
           Metodo de pago
           <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
-            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setForm({ ...form, metodoPago: m })}
                 className={`flex-1 min-h-9 text-xs font-semibold rounded ${form.metodoPago === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
               >
-                {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                {m === GatewayPago.EFECTIVO ? 'Efectivo' : m === GatewayPago.TARJETA ? 'Tarjeta' : 'Transferencia'}
               </button>
             ))}
           </div>
@@ -716,9 +751,9 @@ function CobrarSedeModal({
           </div>
         )}
 
-        {form.metodoPago === GatewayPago.TARJETA && (
+        {(form.metodoPago === GatewayPago.TARJETA || form.metodoPago === GatewayPago.TRANSFERENCIA) && (
           <label className="block text-xs font-medium text-gray-600">
-            Código POS (autorización)
+            {form.metodoPago === GatewayPago.TARJETA ? 'Código POS (autorización)' : 'No. de referencia (opcional)'}
             <input
               type="text"
               inputMode="numeric"

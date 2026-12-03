@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoVenta, TipoPagoReferencia } from '@profutbol/shared-types';
+import { EstadoVenta, GatewayPago, TipoPagoReferencia } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ClientesService } from '../clientes/clientes.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -82,8 +82,33 @@ export class VentasService {
     return venta;
   }
 
-  async anular(id: string) {
-    await this.obtenerPorId(id);
+  async anular(
+    id: string,
+    dto: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; montoQ?: number; nota?: string },
+  ) {
+    const venta = await this.obtenerPorId(id);
+    if (venta.estado === EstadoVenta.ANULADA) {
+      throw new BadRequestException('La venta ya fue anulada.');
+    }
+
+    const montoTotalQ = Number(venta.montoTotalQ);
+    const montoQ = dto.montoQ ?? montoTotalQ;
+    if (montoQ <= 0 || montoQ > montoTotalQ) {
+      throw new BadRequestException(
+        `El monto del reembolso (Q${montoQ}) debe ser mayor a 0 y no exceder el total de la venta (Q${montoTotalQ}).`,
+      );
+    }
+
+    await this.prisma.reembolso.create({
+      data: {
+        tipoReferencia: TipoPagoReferencia.VENTA,
+        referenciaId: id,
+        montoQ,
+        metodoPago: dto.metodoPago,
+        nota: dto.nota,
+      },
+    });
+
     return this.prisma.venta.update({ where: { id }, data: { estado: EstadoVenta.ANULADA } });
   }
 

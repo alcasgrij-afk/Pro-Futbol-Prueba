@@ -19,6 +19,7 @@ export default function ConfirmarModal({
   onCancelar,
   cargando,
   variante = 'primario',
+  children,
 }: {
   titulo: string;
   mensaje: string;
@@ -26,6 +27,7 @@ export default function ConfirmarModal({
   onCancelar: () => void;
   cargando: boolean;
   variante?: 'primario' | 'peligro';
+  children?: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const prevRef = useRef<HTMLElement | null>(null);
@@ -83,6 +85,7 @@ export default function ConfirmarModal({
       >
         <h2 id={`${ids}-titulo`} className="text-base font-bold text-navy">{titulo}</h2>
         <p id={`${ids}-descripcion`} className="text-sm text-gray-600">{mensaje}</p>
+        {children}
         <div className="flex justify-end gap-2 pt-2">
           <button
             onClick={onCancelar}

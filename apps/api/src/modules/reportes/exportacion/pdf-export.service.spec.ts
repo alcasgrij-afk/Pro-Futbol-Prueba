@@ -36,7 +36,8 @@ describe('PdfExportService', () => {
     },
     gastos: { totalQ: 300, porCategoria: [{ categoria: 'SUMINISTROS', totalQ: 300, cantidad: 1 }] },
     ventas: { totalQ: 150, cantidad: 1, porProducto: [{ nombre: 'Camiseta', cantidad: 1, totalQ: 150 }] },
-    netoQ: 650,
+    reembolsos: { totalQ: 50, cantidad: 1 },
+    netoQ: 600,
   };
 
   it('genera un PDF real (%PDF) no vacio con marcador de fin', async () => {

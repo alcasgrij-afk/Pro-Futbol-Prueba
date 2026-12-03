@@ -74,10 +74,10 @@ export class ReportesService {
    *
    * OJO con el doble conteo: los pagos de VENTA ya estan dentro de
    * `ingresos.totalQ`; el bloque `ventas` es desglose informativo de que se
-   * vendio, NO un sumando. Por eso netoQ = ingresos - gastos.
+   * vendio, NO un sumando. Por eso netoQ = ingresos - gastos - reembolsos.
    */
   async cierre(desde: string, hasta: string) {
-    const [pagos, gastos, ventas] = await Promise.all([
+    const [pagos, gastos, ventas, reembolsos] = await Promise.all([
       this.prisma.pago.findMany({
         where: {
           estado: EstadoPago.COMPLETADO,
@@ -95,6 +95,10 @@ export class ReportesService {
           creadoEn: { gte: new Date(desde), lte: this.finDelDia(hasta) },
         },
         select: { montoTotalQ: true, items: { select: { nombreSnapshot: true, cantidad: true, subtotalQ: true } } },
+      }),
+      this.prisma.reembolso.findMany({
+        where: { creadoEn: { gte: new Date(desde), lte: this.finDelDia(hasta) } },
+        select: { montoQ: true },
       }),
     ]);
 
@@ -140,6 +144,8 @@ export class ReportesService {
       }
     }
 
+    const reembolsosTotalQ = reembolsos.reduce((acc, r) => acc + Number(r.montoQ), 0);
+
     return {
       desde,
       hasta,
@@ -173,7 +179,11 @@ export class ReportesService {
           .map(([nombre, datos]) => ({ nombre, cantidad: datos.cantidad, totalQ: this.redondear(datos.totalQ) }))
           .sort((a, b) => b.totalQ - a.totalQ),
       },
-      netoQ: this.redondear(ingresosTotalQ - gastosTotalQ),
+      reembolsos: {
+        totalQ: this.redondear(reembolsosTotalQ),
+        cantidad: reembolsos.length,
+      },
+      netoQ: this.redondear(ingresosTotalQ - gastosTotalQ - reembolsosTotalQ),
     };
   }
 

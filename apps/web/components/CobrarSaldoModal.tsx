@@ -21,7 +21,7 @@ export default function CobrarSaldoModal({
 }) {
   const saldoQ = reserva.saldoQ ?? 0;
   const [monto, setMonto] = useState(String(saldoQ));
-  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
+  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA>(GatewayPago.EFECTIVO);
   const [codigoAutorizacion, setCodigoAutorizacion] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export default function CobrarSaldoModal({
       const detalle = await api.cobrarAbonoReserva(reserva.id, {
         montoQ: montoNumero,
         metodoPago,
-        ...(metodoPago === GatewayPago.TARJETA ? { codigoAutorizacion } : {}),
+        ...(metodoPago !== GatewayPago.EFECTIVO && codigoAutorizacion ? { codigoAutorizacion } : {}),
       });
       const restante = Math.round((saldoQ - montoNumero) * 100) / 100;
       onCobrado(detalle, restante > 0 ? `Saldo pendiente: Q${restante}` : 'Reserva pagada por completo.');
@@ -86,22 +86,22 @@ export default function CobrarSaldoModal({
         <label className="block text-xs font-medium text-gray-600">
           Método de pago
           <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
-            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMetodoPago(m)}
                 className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoPago === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
               >
-                {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                {m === GatewayPago.EFECTIVO ? 'Efectivo' : m === GatewayPago.TARJETA ? 'Tarjeta' : 'Transferencia'}
               </button>
             ))}
           </div>
         </label>
 
-        {metodoPago === GatewayPago.TARJETA && (
+        {(metodoPago === GatewayPago.TARJETA || metodoPago === GatewayPago.TRANSFERENCIA) && (
           <label className="block text-xs font-medium text-gray-600">
-            Código POS (autorización)
+            {metodoPago === GatewayPago.TARJETA ? 'Código POS (autorización)' : 'No. de referencia (opcional)'}
             <input
               type="text"
               inputMode="numeric"

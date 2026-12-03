@@ -124,7 +124,8 @@ export class PdfExportService {
         .fillColor(GRAY)
         .text(
           `Ingresos Q${reporte.ingresos.totalQ.toLocaleString('es-GT')} (${reporte.ingresos.cantidad} pagos) — ` +
-            `Gastos Q${reporte.gastos.totalQ.toLocaleString('es-GT')}`,
+            `Gastos Q${reporte.gastos.totalQ.toLocaleString('es-GT')} — ` +
+            `Reembolsos Q${reporte.reembolsos.totalQ.toLocaleString('es-GT')}`,
         );
       doc.moveDown(1.5);
 

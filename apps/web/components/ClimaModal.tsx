@@ -1,16 +1,15 @@
 'use client';
 
-import type { ReservaDTO } from '@profutbol/shared-types';
+import { useState } from 'react';
+import { GatewayPago, type ReservaDTO } from '@profutbol/shared-types';
 
 /**
  * Caso especial de clima (clic derecho en Caja): lluvia o cancha inservible.
  * Dos salidas, ninguna con penalidad para el cliente:
- *  - Cancelar dejando el motivo CLIMA registrado (no cuenta como no-show).
- *  - Reprogramar a otra fecha disponible, que reusa el flujo de "Modificar".
- *
- * No hay devolucion automatica de dinero: el sistema no maneja reembolsos en
- * ningun modulo, asi que lo que ya se cobro se arregla en sede (se traslada a
- * la nueva fecha al reprogramar).
+ *  - Cancelar dejando el motivo CLIMA registrado (no cuenta como no-show), y
+ *    registrando un Reembolso si la reserva ya tenia algo cobrado.
+ *  - Reprogramar a otra fecha disponible, que reusa el flujo de "Modificar"
+ *    (el pago se traslada con la reserva, no se reembolsa).
  */
 export default function ClimaModal({
   reserva,
@@ -22,10 +21,11 @@ export default function ClimaModal({
   reserva: ReservaDTO;
   cargando: boolean;
   onClose: () => void;
-  onCancelar: () => void;
+  onCancelar: (metodoPago?: GatewayPago.EFECTIVO | GatewayPago.TARJETA) => void;
   onReprogramar: () => void;
 }) {
   const pagadoQ = reserva.pagadoQ ?? 0;
+  const [metodoReembolso, setMetodoReembolso] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
@@ -46,10 +46,27 @@ export default function ClimaModal({
         </p>
 
         {pagadoQ > 0 && (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-300 rounded-md p-2">
-            Esta reserva ya tiene Q{pagadoQ} cobrados. Si la cancelás, el dinero se arregla en sede (el sistema no hace
-            devoluciones); si la reprogramás, el pago se traslada con ella.
-          </p>
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-2 space-y-2">
+            <p className="text-xs text-amber-800">
+              Esta reserva ya tiene Q{pagadoQ} cobrados. Si la cancelás, se reembolsará; si la reprogramás, el pago se
+              traslada con ella.
+            </p>
+            <label className="block text-xs font-medium text-amber-900">
+              Reembolsar por
+              <div className="mt-1 flex gap-1 bg-white border border-amber-300 rounded-md p-1">
+                {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMetodoReembolso(m)}
+                    className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoReembolso === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  >
+                    {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                  </button>
+                ))}
+              </div>
+            </label>
+          </div>
         )}
 
         <div className="space-y-2">
@@ -61,7 +78,7 @@ export default function ClimaModal({
             Reprogramar a otra fecha
           </button>
           <button
-            onClick={onCancelar}
+            onClick={() => onCancelar(pagadoQ > 0 ? metodoReembolso : undefined)}
             disabled={cargando}
             className="w-full min-h-12 px-4 text-sm font-semibold text-sky-800 bg-sky-50 border border-sky-300 rounded-md hover:bg-sky-100 disabled:opacity-50"
           >

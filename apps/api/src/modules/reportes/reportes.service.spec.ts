@@ -8,6 +8,9 @@ describe('ReportesService', () => {
   beforeEach(() => {
     prisma = {
       pago: { findMany: jest.fn().mockResolvedValue([]) },
+      gasto: { findMany: jest.fn().mockResolvedValue([]) },
+      venta: { findMany: jest.fn().mockResolvedValue([]) },
+      reembolso: { findMany: jest.fn().mockResolvedValue([]) },
       reserva: { findMany: jest.fn(), count: jest.fn(), findUnique: jest.fn() },
       cancha: { findMany: jest.fn() },
       equipo: { findUnique: jest.fn() },
@@ -130,6 +133,36 @@ describe('ReportesService', () => {
       const reporte = await service.morosidad(7);
       expect(reporte.cantidad).toBe(0);
       expect(reporte.totalQ).toBe(0);
+    });
+  });
+
+  describe('cierre', () => {
+    it('un reembolso reduce el neto y aparece en el bloque reembolsos', async () => {
+      prisma.pago.findMany.mockResolvedValue([
+        { tipoReferencia: TipoPagoReferencia.RESERVA, gateway: 'EFECTIVO', montoQ: 500 },
+      ]);
+      prisma.gasto.findMany.mockResolvedValue([]);
+      prisma.venta.findMany.mockResolvedValue([]);
+      prisma.reembolso.findMany.mockResolvedValue([{ montoQ: 100 }]);
+
+      const reporte = await service.cierre('2026-07-01', '2026-07-31');
+
+      expect(reporte.reembolsos).toEqual({ totalQ: 100, cantidad: 1 });
+      expect(reporte.netoQ).toBe(400); // 500 ingresos - 0 gastos - 100 reembolsos
+    });
+
+    it('sin reembolsos, el bloque reembolsos queda en cero y no afecta el neto', async () => {
+      prisma.pago.findMany.mockResolvedValue([
+        { tipoReferencia: TipoPagoReferencia.RESERVA, gateway: 'EFECTIVO', montoQ: 500 },
+      ]);
+      prisma.gasto.findMany.mockResolvedValue([]);
+      prisma.venta.findMany.mockResolvedValue([]);
+      prisma.reembolso.findMany.mockResolvedValue([]);
+
+      const reporte = await service.cierre('2026-07-01', '2026-07-31');
+
+      expect(reporte.reembolsos).toEqual({ totalQ: 0, cantidad: 0 });
+      expect(reporte.netoQ).toBe(500);
     });
   });
 });

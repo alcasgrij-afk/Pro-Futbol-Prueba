@@ -36,6 +36,7 @@ export interface ReporteCierreParaExportar {
   };
   gastos: { totalQ: number; porCategoria: { categoria: string; totalQ: number; cantidad: number }[] };
   ventas: { totalQ: number; cantidad: number; porProducto: { nombre: string; cantidad: number; totalQ: number }[] };
+  reembolsos: { totalQ: number; cantidad: number };
   netoQ: number;
 }
 
@@ -116,7 +117,8 @@ export class ExcelExportService {
       { concepto: 'Ingresos (Q)', valor: reporte.ingresos.totalQ },
       { concepto: 'Cantidad de pagos', valor: reporte.ingresos.cantidad },
       { concepto: 'Gastos (Q)', valor: reporte.gastos.totalQ },
-      { concepto: 'Neto (ingresos - gastos) (Q)', valor: reporte.netoQ },
+      { concepto: 'Reembolsos (Q)', valor: reporte.reembolsos.totalQ },
+      { concepto: 'Neto (ingresos - gastos - reembolsos) (Q)', valor: reporte.netoQ },
       { concepto: 'Venta de tienda (incluida en ingresos) (Q)', valor: reporte.ventas.totalQ },
     ]);
     resumen.getRow(1).font = { bold: true };

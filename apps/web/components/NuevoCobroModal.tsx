@@ -56,7 +56,7 @@ export default function NuevoCobroModal({
   const [error, setError] = useState<string | null>(null);
   const [cobrando, setCobrando] = useState(false);
 
-  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
+  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA>(GatewayPago.EFECTIVO);
   const [codigoAutorizacion, setCodigoAutorizacion] = useState('');
 
   // Monto y nota: arbitraje y conceptos manuales. En academia el monto lo fija
@@ -147,7 +147,7 @@ export default function NuevoCobroModal({
     setCobrando(true);
     setError(null);
     try {
-      const pos = metodoPago === GatewayPago.TARJETA ? { codigoAutorizacion } : {};
+      const pos = metodoPago !== GatewayPago.EFECTIVO && codigoAutorizacion ? { codigoAutorizacion } : {};
 
       if (concepto.kind === 'MENSUALIDAD') {
         const detalle = await api.cobrarMensualidadEnSede(mensualidadSeleccionada!.id, { metodoPago, ...pos });
@@ -390,22 +390,22 @@ export default function NuevoCobroModal({
             <label className="block text-xs font-medium text-gray-600">
               Método de pago
               <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
-                {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+                {([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMetodoPago(m)}
                     className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoPago === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
                   >
-                    {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                    {m === GatewayPago.EFECTIVO ? 'Efectivo' : m === GatewayPago.TARJETA ? 'Tarjeta' : 'Transferencia'}
                   </button>
                 ))}
               </div>
             </label>
 
-            {metodoPago === GatewayPago.TARJETA && (
+            {(metodoPago === GatewayPago.TARJETA || metodoPago === GatewayPago.TRANSFERENCIA) && (
               <label className="block text-xs font-medium text-gray-600">
-                Código POS (autorización)
+                {metodoPago === GatewayPago.TARJETA ? 'Código POS (autorización)' : 'No. de referencia (opcional)'}
                 <input
                   type="text"
                   inputMode="numeric"
@@ -426,7 +426,7 @@ export default function NuevoCobroModal({
                     Q{montoNumero.toLocaleString('es-GT', { minimumFractionDigits: 2 })}
                   </span>
                   {' · '}
-                  {metodoPago === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                  {metodoPago === GatewayPago.EFECTIVO ? 'Efectivo' : metodoPago === GatewayPago.TARJETA ? 'Tarjeta' : 'Transferencia'}
                   {' · '}
                   {etiquetaConcepto}
                 </p>

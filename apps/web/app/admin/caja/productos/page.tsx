@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { GatewayPago, ProductoCategoria, type ProductoDTO, type VentaDTO } from '@profutbol/shared-types';
+import { EstadoVenta, GatewayPago, ProductoCategoria, type ProductoDTO, type VentaDTO } from '@profutbol/shared-types';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { api, ApiError } from '../../../../lib/api-client';
+import { hoyISO } from '../../../../lib/fechas';
 import ReciboImprimible from '../../../../components/ReciboImprimible';
 
 const ETIQUETA_CATEGORIA: Record<ProductoCategoria, string> = {
@@ -38,6 +39,10 @@ export default function ProductosPage() {
   const [errorNuevo, setErrorNuevo] = useState<string | null>(null);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
 
+  const [ventasAbierto, setVentasAbierto] = useState(false);
+  const [ventasHoy, setVentasHoy] = useState<VentaDTO[] | null>(null);
+  const [anularModal, setAnularModal] = useState<VentaDTO | null>(null);
+
   async function cargarProductos() {
     try {
       setProductos(await api.listarProductos());
@@ -49,6 +54,19 @@ export default function ProductosPage() {
   useEffect(() => {
     cargarProductos();
   }, []);
+
+  async function cargarVentasHoy() {
+    try {
+      setVentasHoy(await api.listarVentas({ desde: hoyISO(), hasta: hoyISO() }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudieron cargar las ventas de hoy.');
+      setVentasHoy([]);
+    }
+  }
+
+  useEffect(() => {
+    if (ventasAbierto && ventasHoy === null) cargarVentasHoy();
+  }, [ventasAbierto, ventasHoy]);
 
   useEffect(() => {
     if (recibo) window.print();
@@ -128,6 +146,7 @@ export default function ProductosPage() {
       setClienteNombre('');
       setClienteTelefono('');
       setClienteAbierto(false);
+      setVentasHoy(null);
     } catch (err) {
       setErrorCobro(err instanceof ApiError ? err.message : 'No se pudo cobrar la venta.');
     } finally {
@@ -328,6 +347,42 @@ export default function ProductosPage() {
                     </button>
                   </div>
                   {errorNuevo && <p className="text-xs text-red-600 mt-1.5">{errorNuevo}</p>}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              <button
+                onClick={() => setVentasAbierto(!ventasAbierto)}
+                className="text-sm font-bold text-navy hover:underline"
+              >
+                {ventasAbierto ? '− Ocultar ventas de hoy' : '+ Ver ventas de hoy'}
+              </button>
+              {ventasAbierto && (
+                <div className="mt-3 space-y-1.5">
+                  {ventasHoy === null ? (
+                    <p className="text-sm text-gray-500">Cargando...</p>
+                  ) : ventasHoy.length === 0 ? (
+                    <p className="text-sm text-gray-500">No hay ventas hoy.</p>
+                  ) : (
+                    ventasHoy.map((v) => (
+                      <div key={v.id} className="flex items-center justify-between gap-3 text-sm py-1 border-b border-gray-100 last:border-b-0">
+                        <span className="min-w-0 truncate">
+                          {v.numeroRecibo ?? v.id.slice(0, 8)} · {v.cliente?.nombre ?? 'Sin cliente'} ·{' '}
+                          <span className={v.estado === EstadoVenta.ANULADA ? 'line-through text-gray-400' : ''}>
+                            Q{v.montoTotalQ}
+                          </span>
+                        </span>
+                        {v.estado === EstadoVenta.COMPLETADA ? (
+                          <button onClick={() => setAnularModal(v)} className="text-xs font-semibold text-red-600 hover:underline shrink-0">
+                            Anular / Reembolsar
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400 shrink-0">Anulada</span>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
             </div>
@@ -556,6 +611,114 @@ export default function ProductosPage() {
           </div>
         </>
       )}
+
+    {anularModal && (
+      <AnularVentaModal
+        venta={anularModal}
+        onClose={() => setAnularModal(null)}
+        onAnulada={() => {
+          setAnularModal(null);
+          cargarVentasHoy();
+        }}
+      />
+    )}
     </>
+  );
+}
+
+function AnularVentaModal({
+  venta,
+  onClose,
+  onAnulada,
+}: {
+  venta: VentaDTO;
+  onClose: () => void;
+  onAnulada: () => void;
+}) {
+  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
+  const [nota, setNota] = useState('');
+  const [monto, setMonto] = useState(String(venta.montoTotalQ));
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function anular() {
+    setCargando(true);
+    setError(null);
+    try {
+      const montoNumero = Number(monto);
+      await api.anularVenta(venta.id, {
+        metodoPago,
+        ...(montoNumero !== venta.montoTotalQ ? { montoQ: montoNumero } : {}),
+        ...(nota.trim() ? { nota: nota.trim() } : {}),
+      });
+      onAnulada();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo anular la venta.');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-xl p-6 max-w-sm w-full mx-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-base font-bold text-navy">Anular venta</h2>
+        <p className="text-sm text-gray-600">
+          Q{venta.montoTotalQ} · {venta.cliente?.nombre ?? 'Sin cliente'}. Esta accion no se puede deshacer.
+        </p>
+
+        <label className="block text-xs font-medium text-gray-600">
+          Monto a reembolsar (Q)
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            max={venta.montoTotalQ}
+            step="0.01"
+            value={monto}
+            onChange={(e) => setMonto(e.target.value)}
+            className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
+          />
+        </label>
+
+        <label className="block text-xs font-medium text-gray-600">
+          Reembolsar por
+          <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
+            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMetodoPago(m)}
+                className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoPago === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+              </button>
+            ))}
+          </div>
+        </label>
+
+        <label className="block text-xs font-medium text-gray-600">
+          Motivo (opcional)
+          <input
+            type="text"
+            maxLength={200}
+            value={nota}
+            onChange={(e) => setNota(e.target.value)}
+            className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
+          />
+        </label>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button onClick={onClose} disabled={cargando} className="min-h-11 px-3 text-sm font-medium text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button onClick={anular} disabled={cargando} className="min-h-11 px-4 text-sm font-semibold text-white bg-red rounded-md disabled:opacity-50">
+            {cargando ? 'Anulando...' : 'Anular y reembolsar'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

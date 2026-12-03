@@ -14,7 +14,7 @@ describe('PagosService — cobros en sede', () => {
   let prisma: any;
   let reservasService: any;
 
-  const reserva = { id: 'reserva-1', precioTotalQ: '250', cancha: { nombre: 'Cancha F5' } };
+  const reserva = { id: 'reserva-1', precioTotalQ: '250', cancha: { nombre: 'Cancha F5' }, estado: 'CONFIRMADA' };
 
   beforeEach(() => {
     prisma = {
@@ -40,6 +40,7 @@ describe('PagosService — cobros en sede', () => {
       arbitro: { findUnique: jest.fn() },
       conceptoPago: { findUnique: jest.fn() },
       academiaMensualidad: { findMany: jest.fn().mockResolvedValue([]) },
+      reembolso: { create: jest.fn().mockResolvedValue({ id: 'reembolso-1' }) },
     };
     reservasService = {
       obtenerPorId: jest.fn().mockResolvedValue(reserva),
@@ -224,6 +225,73 @@ describe('PagosService — cobros en sede', () => {
           metodoPago: GatewayPago.EFECTIVO,
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('reembolsarReserva', () => {
+    it('reembolsa todo lo pagado cuando no se envia montoQ, y cancela la reserva', async () => {
+      prisma.pago.aggregate.mockResolvedValue({ _sum: { montoQ: '250' } });
+
+      await service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO });
+
+      expect(prisma.reembolso.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tipoReferencia: TipoPagoReferencia.RESERVA,
+          referenciaId: 'reserva-1',
+          montoQ: 250,
+          metodoPago: GatewayPago.EFECTIVO,
+        }),
+      });
+      expect(reservasService.cancelar).toHaveBeenCalledWith('reserva-1', 'OTRO');
+    });
+
+    it('reembolsa el monto parcial enviado', async () => {
+      prisma.pago.aggregate.mockResolvedValue({ _sum: { montoQ: '250' } });
+
+      await service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.TARJETA, montoQ: 100 });
+
+      expect(prisma.reembolso.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ montoQ: 100, metodoPago: GatewayPago.TARJETA }),
+      });
+    });
+
+    it('rechaza un monto mayor a lo pagado', async () => {
+      prisma.pago.aggregate.mockResolvedValue({ _sum: { montoQ: '100' } });
+
+      await expect(
+        service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO, montoQ: 200 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.reembolso.create).not.toHaveBeenCalled();
+      expect(reservasService.cancelar).not.toHaveBeenCalled();
+    });
+
+    it('rechaza reembolsar una reserva sin pagos', async () => {
+      prisma.pago.aggregate.mockResolvedValue({ _sum: { montoQ: null } });
+
+      await expect(
+        service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.reembolso.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza reembolsar una reserva ya cancelada', async () => {
+      reservasService.obtenerPorId.mockResolvedValue({ ...reserva, estado: 'CANCELADA' });
+
+      await expect(
+        service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.reembolso.create).not.toHaveBeenCalled();
+      expect(reservasService.cancelar).not.toHaveBeenCalled();
+    });
+
+    it('pasa el motivo a cancelar() cuando se especifica, y OTRO por defecto', async () => {
+      prisma.pago.aggregate.mockResolvedValue({ _sum: { montoQ: '250' } });
+
+      await service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO, motivo: 'CLIMA' as any });
+      expect(reservasService.cancelar).toHaveBeenCalledWith('reserva-1', 'CLIMA');
+
+      await service.reembolsarReserva('reserva-1', { metodoPago: GatewayPago.EFECTIVO });
+      expect(reservasService.cancelar).toHaveBeenLastCalledWith('reserva-1', 'OTRO');
     });
   });
 });

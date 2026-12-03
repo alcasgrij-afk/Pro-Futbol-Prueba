@@ -57,6 +57,7 @@ enum GatewayPago {
   NEONET
   EFECTIVO
   TARJETA
+  TRANSFERENCIA
   SIMULADO
 }
 
@@ -257,6 +258,18 @@ model Pago {
 
   @@index([tipoReferencia, referenciaId])
   @@map("pagos")
+}
+
+model Reembolso {
+  id             String              @id @default(uuid())
+  tipoReferencia TipoPagoReferencia  // restringido via DTO a VENTA | RESERVA
+  referenciaId   String              // id de la venta o de la reserva, segun tipoReferencia
+  montoQ         Decimal             @db.Decimal(10, 2)
+  metodoPago     GatewayPago         // restringido via DTO a EFECTIVO | TARJETA
+  nota           String?
+  creadoEn       DateTime            @default(now())
+
+  @@map("reembolsos")
 }
 
 // Secuencia atomica por anio para numerar recibos impresos (REC-{anio}-{000000}).

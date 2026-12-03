@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { EstadoReserva, FormaPago, ReservaDTO } from '@profutbol/shared-types';
+import { EstadoReserva, FormaPago, GatewayPago, ReservaDTO } from '@profutbol/shared-types';
 import { api, ApiError } from '../../../lib/api-client';
 import { hoyISOAnios } from '../../../lib/fechas';
 import { calcularStatsReservas, formatQ } from '../../../lib/reservas-stats';
@@ -58,6 +58,7 @@ export default function ReservasPage() {
     reserva: ReservaDTO;
   } | null>(null);
   const [accionCargando, setAccionCargando] = useState(false);
+  const [metodoReembolso, setMetodoReembolso] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -109,6 +110,8 @@ export default function ReservasPage() {
     try {
       if (modal.tipo === 'confirmar') {
         await api.confirmarReserva(modal.reserva.id);
+      } else if ((modal.reserva.pagadoQ ?? 0) > 0) {
+        await api.reembolsarReserva(modal.reserva.id, { metodoPago: metodoReembolso });
       } else {
         await api.cancelarReserva(modal.reserva.id);
       }
@@ -287,13 +290,35 @@ export default function ReservasPage() {
                 }.`
               : `Vas a cancelar la reserva de ${modal.reserva.cliente?.nombre ?? 'este cliente'} en ${modal.reserva.cancha?.nombre ?? 'la cancha'}${
                   modal.reserva.horaInicio ? ` a las ${modal.reserva.horaInicio}` : ''
-                }. Esta accion no se puede deshacer.`
+                }.${
+                  modal.tipo === 'cancelar' && (modal.reserva.pagadoQ ?? 0) > 0
+                    ? ` Se reembolsara Q${modal.reserva.pagadoQ}.`
+                    : ''
+                } Esta accion no se puede deshacer.`
           }
           onConfirmar={ejecutarAccion}
           onCancelar={() => setModal(null)}
           cargando={accionCargando}
           variante={modal.tipo === 'cancelar' ? 'peligro' : 'primario'}
-        />
+        >
+          {modal.tipo === 'cancelar' && (modal.reserva.pagadoQ ?? 0) > 0 && (
+            <label className="block text-xs font-medium text-gray-600">
+              Reembolsar por
+              <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
+                {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMetodoReembolso(m)}
+                    className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoReembolso === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  >
+                    {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                  </button>
+                ))}
+              </div>
+            </label>
+          )}
+        </ConfirmarModal>
       )}
     </div>
   );

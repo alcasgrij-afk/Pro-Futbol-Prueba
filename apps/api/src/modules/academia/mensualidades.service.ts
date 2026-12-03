@@ -64,7 +64,7 @@ export class MensualidadesService {
    * sede de Caja: usa el mismo PagosService.cobrarEfectivo (Pago COMPLETADO
    * + numeroRecibo), sin pasar por el link de pasarela.
    */
-  async cobrarEnSede(mensualidadId: string, metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA, codigoAutorizacion?: string) {
+  async cobrarEnSede(mensualidadId: string, metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA, codigoAutorizacion?: string) {
     const mensualidad = await this.prisma.academiaMensualidad.findUnique({
       where: { id: mensualidadId },
       include: { alumno: { select: { nombres: true, apellidos: true } } },

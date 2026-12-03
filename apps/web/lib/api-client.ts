@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -231,9 +231,13 @@ export const api = {
 
   crearVenta: (datos: CrearVentaInput) => request<VentaDTO>('/ventas', { method: 'POST', body: JSON.stringify(datos) }),
 
-  listarVentas: () => request<VentaDTO[]>('/ventas'),
+  listarVentas: (filtros: { desde?: string; hasta?: string } = {}) => {
+    const params = new URLSearchParams(filtros as Record<string, string>);
+    return request<VentaDTO[]>(`/ventas?${params.toString()}`);
+  },
 
-  anularVenta: (id: string) => request<VentaDTO>(`/ventas/${id}/anular`, { method: 'PATCH' }),
+  anularVenta: (id: string, datos: AnularVentaInput) =>
+    request<VentaDTO>(`/ventas/${id}/anular`, { method: 'PATCH', body: JSON.stringify(datos) }),
 
   crearGasto: (datos: CrearGastoInput) => request<GastoDTO>('/gastos', { method: 'POST', body: JSON.stringify(datos) }),
 
@@ -283,6 +287,9 @@ export const api = {
 
   cobrarAbonoReserva: (reservaId: string, datos: CobrarAbonoInput) =>
     request<PagoDetalle>(`/payments/reservas/${reservaId}/abono`, { method: 'POST', body: JSON.stringify(datos) }),
+
+  reembolsarReserva: (reservaId: string, datos: ReembolsarReservaInput) =>
+    request<ReservaDTO>(`/payments/reservas/${reservaId}/reembolso`, { method: 'POST', body: JSON.stringify(datos) }),
 
   listarArbitros: (activo?: boolean) =>
     request<ArbitroDTO[]>(`/arbitros${activo !== undefined ? `?activo=${activo}` : ''}`),
@@ -421,7 +428,7 @@ export const api = {
 
   cobrarMensualidadEnSede: (
     id: string,
-    datos: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; codigoAutorizacion?: string },
+    datos: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA; codigoAutorizacion?: string },
   ) => request<PagoDetalle>(`/academia/mensualidades/${id}/cobrar-sede`, { method: 'POST', body: JSON.stringify(datos) }),
 
   marcarAsistencia: (datos: { alumnoId: string; fecha: string; presente: boolean }) =>

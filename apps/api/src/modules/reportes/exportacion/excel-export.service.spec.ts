@@ -44,7 +44,8 @@ describe('ExcelExportService', () => {
     },
     gastos: { totalQ: 300, porCategoria: [{ categoria: 'SUMINISTROS', totalQ: 300, cantidad: 1 }] },
     ventas: { totalQ: 150, cantidad: 1, porProducto: [{ nombre: 'Camiseta', cantidad: 1, totalQ: 150 }] },
-    netoQ: 650,
+    reembolsos: { totalQ: 50, cantidad: 1 },
+    netoQ: 600,
   };
 
   it('genera un .xlsx real (magic bytes ZIP) no vacio', async () => {
@@ -84,9 +85,10 @@ describe('ExcelExportService', () => {
     const resumen = wb.getWorksheet('Resumen')!;
     expect(resumen.getRow(3).getCell(2).value).toBe(950); // ingresos
     expect(resumen.getRow(5).getCell(2).value).toBe(300); // gastos
-    // El neto es ingresos - gastos: la venta de tienda NO se vuelve a sumar.
-    expect(resumen.getRow(6).getCell(2).value).toBe(650);
-    expect(resumen.getRow(7).getCell(2).value).toBe(150); // tienda, informativo
+    expect(resumen.getRow(6).getCell(2).value).toBe(50); // reembolsos
+    // El neto es ingresos - gastos - reembolsos: la venta de tienda NO se vuelve a sumar.
+    expect(resumen.getRow(7).getCell(2).value).toBe(600);
+    expect(resumen.getRow(8).getCell(2).value).toBe(150); // tienda, informativo
 
     expect(wb.getWorksheet('Metodos de pago')!.getRow(2).getCell(1).value).toBe('EFECTIVO');
     expect(wb.getWorksheet('Tienda')!.getRow(2).getCell(1).value).toBe('Camiseta');

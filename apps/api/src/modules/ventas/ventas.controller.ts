@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { RolUsuario } from '@profutbol/shared-types';
 import { VentasService } from './ventas.service';
 import { CrearVentaDto } from './dto/crear-venta.dto';
+import { AnularVentaDto } from './dto/anular-venta.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @ApiTags('ventas')
@@ -28,7 +29,7 @@ export class VentasController {
   }
 
   @Patch(':id/anular')
-  anular(@Param('id') id: string) {
-    return this.ventasService.anular(id);
+  anular(@Param('id') id: string, @Body() dto: AnularVentaDto) {
+    return this.ventasService.anular(id, dto);
   }
 }

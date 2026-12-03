@@ -92,7 +92,7 @@ export default function CierreCajaPanel() {
     try {
       const blob = await api.obtenerExportacion(`/reportes/cierre/exportar?desde=${desde}&hasta=${hasta}&formato=pdf`);
       const texto = cierre
-        ? `${nombreBase}\nIngresos: ${quetzales(cierre.ingresos.totalQ)}\nGastos: ${quetzales(cierre.gastos.totalQ)}\nNeto: ${quetzales(cierre.netoQ)}`
+        ? `${nombreBase}\nIngresos: ${quetzales(cierre.ingresos.totalQ)}\nGastos: ${quetzales(cierre.gastos.totalQ)}\nReembolsos: ${quetzales(cierre.reembolsos.totalQ)}\nNeto: ${quetzales(cierre.netoQ)}`
         : nombreBase;
       const via = await compartirArchivo(blob, `${nombreBase}.pdf`, texto);
       if (via === 'descarga') {
@@ -167,7 +167,7 @@ export default function CierreCajaPanel() {
         <p className="text-sm text-gray-500">Cargando cierre...</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs text-gray-500">Ingresos</p>
               <p className="text-lg font-bold text-green-700">{quetzales(cierre.ingresos.totalQ)}</p>
@@ -178,6 +178,11 @@ export default function CierreCajaPanel() {
               <p className="text-lg font-bold text-red-700">{quetzales(cierre.gastos.totalQ)}</p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
+              <p className="text-xs text-gray-500">Reembolsos</p>
+              <p className="text-lg font-bold text-red-700">{quetzales(cierre.reembolsos.totalQ)}</p>
+              <p className="text-[11px] text-gray-500">{cierre.reembolsos.cantidad} reembolsos</p>
+            </div>
+            <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs text-gray-500">Tienda</p>
               <p className="text-lg font-bold text-navy">{quetzales(cierre.ventas.totalQ)}</p>
               <p className="text-[11px] text-gray-500">{cierre.ventas.cantidad} ventas · ya en ingresos</p>
@@ -185,7 +190,7 @@ export default function CierreCajaPanel() {
             <div className="rounded-md border-2 border-navy p-3">
               <p className="text-xs text-gray-500">Neto</p>
               <p className="text-lg font-bold text-navy">{quetzales(cierre.netoQ)}</p>
-              <p className="text-[11px] text-gray-500">ingresos − gastos</p>
+              <p className="text-[11px] text-gray-500">ingresos − gastos − reembolsos</p>
             </div>
           </div>
 

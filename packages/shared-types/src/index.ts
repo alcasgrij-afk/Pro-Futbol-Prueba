@@ -51,6 +51,7 @@ export enum GatewayPago {
   EFECTIVO = 'EFECTIVO',
   // Cobro con POS fisico en sede (no pasa por un gateway de redireccion).
   TARJETA = 'TARJETA',
+  TRANSFERENCIA = 'TRANSFERENCIA',
   // Gateway de desarrollo explicito: siempre genera la redireccion simulada.
   SIMULADO = 'SIMULADO',
 }
@@ -534,7 +535,7 @@ export interface CobrarSedeInput {
   clienteNombre: string;
   fecha: string;
   horaInicio: string;
-  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
   codigoAutorizacion?: string;
   /** Caja aplica el beneficio de Cliente Valorado: cobra Q0 (6ta reserva gratis). */
   gratis?: boolean;
@@ -600,7 +601,7 @@ export interface CobrarManualInput {
   /** Id del Arbitro (tipo=ARBITRO) o del ConceptoPago (tipo=MANUAL). */
   referenciaId: string;
   montoQ: number;
-  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
   codigoAutorizacion?: string;
   nota?: string;
 }
@@ -608,8 +609,23 @@ export interface CobrarManualInput {
 /** Abono (pago parcial) de una reserva ya creada, cobrado en caja. */
 export interface CobrarAbonoInput {
   montoQ: number;
-  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
   codigoAutorizacion?: string;
+}
+
+/** Anular una venta y registrar su reembolso. */
+export interface AnularVentaInput {
+  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+  montoQ?: number;
+  nota?: string;
+}
+
+/** Reembolsar y cancelar una reserva ya pagada. */
+export interface ReembolsarReservaInput {
+  metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+  montoQ?: number;
+  nota?: string;
+  motivo?: MotivoCancelacion;
 }
 
 export interface SaldoReservaDTO {
@@ -623,7 +639,7 @@ export interface SaldoReservaDTO {
  * Cierre de caja por rango de fechas: el mismo reporte sirve para el cierre de
  * dia, de semana y de mes (solo cambia el rango).
  * OJO: los pagos de VENTA ya estan incluidos en `ingresos.totalQ`; el bloque
- * `ventas` es desglose informativo, no un sumando. netoQ = ingresos - gastos.
+ * `ventas` es desglose informativo, no un sumando. netoQ = ingresos - gastos - reembolsos.
  */
 export interface ReporteCierreDTO {
   desde: string;
@@ -642,6 +658,10 @@ export interface ReporteCierreDTO {
     totalQ: number;
     cantidad: number;
     porProducto: { nombre: string; cantidad: number; totalQ: number }[];
+  };
+  reembolsos: {
+    totalQ: number;
+    cantidad: number;
   };
   netoQ: number;
 }

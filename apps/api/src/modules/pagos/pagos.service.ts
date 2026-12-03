@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EstadoPago, FormaPago, GatewayPago, TipoPagoReferencia } from '@profutbol/shared-types';
+import { EstadoPago, EstadoReserva, FormaPago, GatewayPago, MotivoCancelacion, TipoPagoReferencia } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ReservasService } from '../reservas/reservas.service';
 import { minutosAHora } from '../canchas/disponibilidad.util';
@@ -386,7 +386,7 @@ export class PagosService {
     clienteNombre: string;
     fecha: string;
     horaInicio: string;
-    metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+    metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
     codigoAutorizacion?: string;
     gratis?: boolean;
     montoQ?: number;
@@ -450,7 +450,7 @@ export class PagosService {
    */
   async cobrarAbonoReserva(
     reservaId: string,
-    input: { montoQ: number; metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; codigoAutorizacion?: string },
+    input: { montoQ: number; metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA; codigoAutorizacion?: string },
   ) {
     const saldo = await this.saldoReserva(reservaId);
     if (saldo.saldoQ <= 0) {
@@ -472,6 +472,51 @@ export class PagosService {
   }
 
   /**
+   * Reembolsa una reserva pagada y la cancela en el mismo paso. El monto por
+   * defecto es todo lo pagado (saldoReserva.pagadoQ); un override no puede
+   * exceder eso. El reembolso en si no mueve stock (eso es sub-proyecto de
+   * Inventario) — solo registra el movimiento de dinero y cancela.
+   */
+  async reembolsarReserva(
+    reservaId: string,
+    input: {
+      metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+      montoQ?: number;
+      nota?: string;
+      motivo?: MotivoCancelacion;
+    },
+  ) {
+    const reserva = await this.reservasService.obtenerPorId(reservaId);
+    if (reserva.estado === EstadoReserva.CANCELADA) {
+      throw new BadRequestException('Esta reserva ya fue cancelada.');
+    }
+
+    const saldo = await this.saldoReserva(reservaId);
+    if (saldo.pagadoQ <= 0) {
+      throw new BadRequestException('Esta reserva no tiene pagos registrados para reembolsar.');
+    }
+
+    const montoQ = input.montoQ ?? saldo.pagadoQ;
+    if (montoQ <= 0 || montoQ > saldo.pagadoQ) {
+      throw new BadRequestException(
+        `El monto del reembolso (Q${montoQ}) debe ser mayor a 0 y no exceder lo pagado (Q${saldo.pagadoQ}).`,
+      );
+    }
+
+    await this.prisma.reembolso.create({
+      data: {
+        tipoReferencia: TipoPagoReferencia.RESERVA,
+        referenciaId: reservaId,
+        montoQ,
+        metodoPago: input.metodoPago,
+        nota: input.nota,
+      },
+    });
+
+    return this.reservasService.cancelar(reservaId, input.motivo ?? MotivoCancelacion.OTRO);
+  }
+
+  /**
    * Cobro manual en sede desde /admin/pagos: arbitraje y los conceptos del
    * catalogo editable. Las reservas NO pasan por aqui (se cobran solo desde
    * Caja) y las mensualidades tampoco (usan el endpoint de academia, que las
@@ -481,7 +526,7 @@ export class PagosService {
     tipo: TipoPagoReferencia.ARBITRO | TipoPagoReferencia.MANUAL;
     referenciaId: string;
     montoQ: number;
-    metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA;
+    metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
     codigoAutorizacion?: string;
     nota?: string;
   }) {

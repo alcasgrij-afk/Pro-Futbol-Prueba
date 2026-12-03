@@ -132,7 +132,13 @@ export default function MensualidadesPage() {
         <ReciboImprimible
           titulo="Recibo de cobro — Mensualidad academia"
           subtitulo={recibo.descripcion ?? undefined}
-          metodoPago={recibo.gateway === GatewayPago.TARJETA ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}` : 'Efectivo'}
+          metodoPago={
+            recibo.gateway === GatewayPago.TARJETA
+              ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}`
+              : recibo.gateway === GatewayPago.TRANSFERENCIA
+                ? `Transferencia${recibo.codigoAutorizacion ? ` · ref. ${recibo.codigoAutorizacion}` : ''}`
+                : 'Efectivo'
+          }
           numeroRecibo={recibo.numeroRecibo}
           lineas={[{ label: 'Mensualidad academia', valor: `Q${recibo.montoQ}` }]}
           totalQ={recibo.montoQ}
@@ -160,7 +166,7 @@ function CobrarMensualidadModal({
   onClose: () => void;
   onCobrado: (detalle: PagoDetalle) => void;
 }) {
-  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
+  const [metodoPago, setMetodoPago] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA>(GatewayPago.EFECTIVO);
   const [codigoAutorizacion, setCodigoAutorizacion] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +181,7 @@ function CobrarMensualidadModal({
     try {
       const detalle = await api.cobrarMensualidadEnSede(mensualidad.id, {
         metodoPago,
-        ...(metodoPago === GatewayPago.TARJETA ? { codigoAutorizacion } : {}),
+        ...(metodoPago !== GatewayPago.EFECTIVO && codigoAutorizacion ? { codigoAutorizacion } : {}),
       });
       onCobrado(detalle);
     } catch (err) {
@@ -196,22 +202,22 @@ function CobrarMensualidadModal({
         <label className="block text-xs font-medium text-gray-600">
           Metodo de pago
           <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
-            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA] as const).map((m) => (
+            {([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMetodoPago(m)}
                 className={`flex-1 min-h-9 text-xs font-semibold rounded ${metodoPago === m ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
               >
-                {m === GatewayPago.EFECTIVO ? 'Efectivo' : 'Tarjeta'}
+                {m === GatewayPago.EFECTIVO ? 'Efectivo' : m === GatewayPago.TARJETA ? 'Tarjeta' : 'Transferencia'}
               </button>
             ))}
           </div>
         </label>
 
-        {metodoPago === GatewayPago.TARJETA && (
+        {(metodoPago === GatewayPago.TARJETA || metodoPago === GatewayPago.TRANSFERENCIA) && (
           <label className="block text-xs font-medium text-gray-600">
-            Código POS (autorización)
+            {metodoPago === GatewayPago.TARJETA ? 'Código POS (autorización)' : 'No. de referencia (opcional)'}
             <input
               type="text"
               inputMode="numeric"

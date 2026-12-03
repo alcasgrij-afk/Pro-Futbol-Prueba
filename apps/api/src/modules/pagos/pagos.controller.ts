@@ -16,6 +16,7 @@ import { PagosService } from './pagos.service';
 import { CrearPagoDto } from './dto/crear-pago.dto';
 import { CobrarManualDto } from './dto/cobrar-manual.dto';
 import { CobrarAbonoDto } from './dto/cobrar-abono.dto';
+import { CrearReembolsoReservaDto } from './dto/crear-reembolso-reserva.dto';
 import { CobrarSedeDto } from '../reservas/dto/cobrar-sede.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -80,6 +81,14 @@ export class PagosController {
   @Post('reservas/:id/abono')
   cobrarAbono(@Param('id') id: string, @Body() dto: CobrarAbonoDto) {
     return this.pagosService.cobrarAbonoReserva(id, dto);
+  }
+
+  // Modulo de Caja/Reservas: reembolsa lo pagado y cancela la reserva.
+  @ApiBearerAuth()
+  @Roles(RolUsuario.ADMIN, RolUsuario.RECEPCION)
+  @Post('reservas/:id/reembolso')
+  reembolsarReserva(@Param('id') id: string, @Body() dto: CrearReembolsoReservaDto) {
+    return this.pagosService.reembolsarReserva(id, dto);
   }
 
   // /admin/pagos: cobro manual en sede (arbitraje y conceptos del catalogo).
