@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -245,6 +245,26 @@ export const api = {
   eliminarGasto: (id: string) => request<{ ok: boolean }>(`/gastos/${id}`, { method: 'DELETE' }),
 
   resumenGastos: (desde: string, hasta: string) => request<ResumenGastosDTO>(`/gastos/resumen?desde=${desde}&hasta=${hasta}`),
+
+  // ---- Uniformes ----
+
+  crearPedidoUniforme: (datos: CrearPedidoUniformeInput) =>
+    request<PedidoUniformeDTO>('/uniformes', { method: 'POST', body: JSON.stringify(datos) }),
+
+  listarPedidosUniforme: (filtros: { recibido?: boolean; entregado?: boolean } = {}) => {
+    const params = new URLSearchParams();
+    if (filtros.recibido !== undefined) params.set('recibido', String(filtros.recibido));
+    if (filtros.entregado !== undefined) params.set('entregado', String(filtros.entregado));
+    return request<PedidoUniformeDTO[]>(`/uniformes?${params.toString()}`);
+  },
+
+  marcarUniformeRecibido: (id: string) => request<PedidoUniformeDTO>(`/uniformes/${id}/recibido`, { method: 'PATCH' }),
+
+  marcarUniformeEntregado: (id: string) => request<PedidoUniformeDTO>(`/uniformes/${id}/entregado`, { method: 'PATCH' }),
+
+  reporteUniformesRecibidos: () => request<PedidoUniformeDTO[]>('/uniformes/reporte/recibidos'),
+
+  reporteUniformesEntregados: () => request<PedidoUniformeDTO[]>('/uniformes/reporte/entregados'),
 
   listarPagos: (filtros: { desde?: string; hasta?: string; tipoReferencia?: TipoPagoReferencia; referenciaId?: string } = {}) => {
     const params = new URLSearchParams(filtros as Record<string, string>);

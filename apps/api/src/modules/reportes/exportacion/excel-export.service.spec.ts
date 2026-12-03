@@ -4,6 +4,7 @@ import {
   ReporteCierreParaExportar,
   ReporteIngresosParaExportar,
   ReporteMorosidadParaExportar,
+  ReporteUniformesParaExportar,
 } from './excel-export.service';
 
 describe('ExcelExportService', () => {
@@ -103,5 +104,36 @@ describe('ExcelExportService', () => {
 
     expect(buffer.length).toBeGreaterThan(1000);
     expect(buffer.subarray(0, 2).toString()).toBe('PK');
+  });
+
+  it('genera el reporte de uniformes para MR con pedidos', async () => {
+    const uniformes: ReporteUniformesParaExportar = {
+      pedidos: [
+        {
+          nombreJugador: 'Juan Pérez',
+          numero: '10',
+          tallaCamiseta: 'M',
+          nombreEspalda: 'PEREZ',
+          tallaGuante: 'L',
+          tallaBalon: '5',
+          contacto: '1234-5678',
+        },
+      ],
+    };
+
+    const buffer = await service.generarReporteUniformesMR(uniformes);
+
+    expect(buffer.length).toBeGreaterThan(1000);
+    expect(buffer.subarray(0, 2).toString()).toBe('PK');
+    expect(buffer[2]).toBe(0x03);
+    expect(buffer[3]).toBe(0x04);
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as any);
+
+    const hoja = wb.getWorksheet('Pedido a MR')!;
+    expect(hoja.getRow(2).getCell(1).value).toBe('Juan Pérez');
+    expect(hoja.getRow(2).getCell(2).value).toBe('10');
+    expect(hoja.getRow(2).getCell(3).value).toBe('M');
   });
 });

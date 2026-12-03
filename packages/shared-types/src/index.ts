@@ -87,6 +87,18 @@ export enum GastoCategoria {
   OTROS = 'OTROS',
 }
 
+export enum TallaGuante {
+  GRANDE = 'GRANDE',
+  MEDIANO = 'MEDIANO',
+  PEQUENO = 'PEQUENO',
+}
+
+export enum TallaBalon {
+  T3 = 'T3',
+  T4 = 'T4',
+  T5 = 'T5',
+}
+
 export enum FormatoTorneo {
   LIGA = 'LIGA',
   ELIMINACION_DIRECTA = 'ELIMINACION_DIRECTA',
@@ -484,6 +496,35 @@ export interface ResumenGastosDTO {
   hasta: string;
   totalQ: number;
   porCategoria: { categoria: GastoCategoria; totalQ: number; cantidad: number }[];
+}
+
+export interface PedidoUniformeDTO {
+  id: string;
+  clienteId?: string | null;
+  cliente?: { nombre: string; telefono: string } | null;
+  nombreJugador: string;
+  telefonoContacto?: string | null;
+  numero?: number | null;
+  tallaCamiseta: string;
+  nombreEspalda?: string | null;
+  tallaGuante?: TallaGuante | null;
+  tallaBalon?: TallaBalon | null;
+  recibidoDeMR: boolean;
+  fechaRecibido?: string | null;
+  entregadoPadre: boolean;
+  fechaEntregado?: string | null;
+  creadoEn: string;
+}
+
+export interface CrearPedidoUniformeInput {
+  clienteId?: string;
+  nombreJugador: string;
+  telefonoContacto?: string;
+  numero?: number;
+  tallaCamiseta: string;
+  nombreEspalda?: string;
+  tallaGuante?: TallaGuante;
+  tallaBalon?: TallaBalon;
 }
 
 /** Igual a CrearReservaInput, sin formaPago: el cobro en sede siempre es EN_SEDE. */

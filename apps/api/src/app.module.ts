@@ -17,6 +17,7 @@ import { ReportesModule } from './modules/reportes/reportes.module';
 import { ProductosModule } from './modules/productos/productos.module';
 import { VentasModule } from './modules/ventas/ventas.module';
 import { GastosModule } from './modules/gastos/gastos.module';
+import { UniformesModule } from './modules/uniformes/uniformes.module';
 import { ArbitrosModule } from './modules/arbitros/arbitros.module';
 import { ConceptosPagoModule } from './modules/conceptos-pago/conceptos-pago.module';
 import { SuperadminModule } from './modules/superadmin/superadmin.module';
@@ -46,6 +47,7 @@ import { RolesGuard } from './common/guards/roles.guard';
     ProductosModule,
     VentasModule,
     GastosModule,
+    UniformesModule,
     ArbitrosModule,
     ConceptosPagoModule,
     SuperadminModule,

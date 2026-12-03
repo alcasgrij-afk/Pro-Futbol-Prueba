@@ -102,6 +102,18 @@ enum GastoCategoria {
   OTROS
 }
 
+enum TallaGuante {
+  GRANDE
+  MEDIANO
+  PEQUENO
+}
+
+enum TallaBalon {
+  T3
+  T4
+  T5
+}
+
 enum FormatoTorneo {
   LIGA
   ELIMINACION_DIRECTA
@@ -147,6 +159,7 @@ model Cliente {
   ventas    Venta[]
   reservasRecurrentes ReservaRecurrente[]
   valorado  ClienteValorado?
+  pedidosUniforme PedidoUniforme[]
 
   @@map("clientes")
 }
@@ -481,6 +494,31 @@ model Gasto {
 
   @@index([fecha])
   @@map("gastos")
+}
+
+// ---------- Uniformes (Fase 2) ----------
+
+/// Pedido de uniforme con personalización de jugador (nombre espalda, número),
+/// y opcionales de accesorios (guante, balón). Dos etapas de entrega:
+/// 1) recibidoDeMR (recepción de Mono Rojo), 2) entregadoPadre (entrega a padre/encargado).
+model PedidoUniforme {
+  id               String       @id @default(uuid())
+  cliente          Cliente?     @relation(fields: [clienteId], references: [id])
+  clienteId        String?
+  nombreJugador    String
+  telefonoContacto String?
+  numero           Int?
+  tallaCamiseta    String
+  nombreEspalda    String?
+  tallaGuante      TallaGuante?
+  tallaBalon       TallaBalon?
+  recibidoDeMR     Boolean      @default(false)
+  fechaRecibido    DateTime?
+  entregadoPadre   Boolean      @default(false)
+  fechaEntregado   DateTime?
+  creadoEn         DateTime     @default(now())
+
+  @@map("pedidos_uniforme")
 }
 
 // ---------- Cobros manuales en sede: arbitros y conceptos (Fase 7) ----------

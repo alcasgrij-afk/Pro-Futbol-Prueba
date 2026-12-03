@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { CalendarBlank, ChartBar, CreditCard, GraduationCap, House, Storefront, Trophy, Users, Wallet } from '@phosphor-icons/react';
+import { CalendarBlank, ChartBar, CreditCard, GraduationCap, House, Storefront, TShirt, Trophy, Users, Wallet } from '@phosphor-icons/react';
 import { RolUsuario } from '@profutbol/shared-types';
 import { borrarToken, obtenerToken, obtenerUsuario } from '../lib/api-client';
 
@@ -14,6 +14,7 @@ const NAV = [
   { href: '/reservas', label: 'Resumen Diario', icon: CalendarBlank, exacto: false },
   { href: '/admin/caja', label: 'Caja', icon: Wallet, exacto: true },
   { href: '/admin/caja/productos', label: 'Tienda', icon: Storefront, exacto: false },
+  { href: '/admin/uniformes', label: 'Uniformes', icon: TShirt, exacto: false },
   { href: '/admin/pagos', label: 'Pagos', icon: CreditCard, exacto: false },
   { href: '/admin/clientes', label: 'Clientes', icon: Users, exacto: false },
   { href: '/admin/torneos', label: 'Torneos', icon: Trophy, exacto: false },

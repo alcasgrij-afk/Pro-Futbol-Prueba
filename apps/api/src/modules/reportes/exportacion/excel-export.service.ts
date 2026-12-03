@@ -39,6 +39,18 @@ export interface ReporteCierreParaExportar {
   netoQ: number;
 }
 
+export interface ReporteUniformesParaExportar {
+  pedidos: {
+    nombreJugador: string;
+    numero: string;
+    tallaCamiseta: string;
+    nombreEspalda: string;
+    tallaGuante: string;
+    tallaBalon: string;
+    contacto: string;
+  }[];
+}
+
 /**
  * Genera archivos .xlsx reales (no HTML disfrazado de Excel) usando exceljs,
  * para que el personal administrativo pueda abrirlos directo en Excel/Google
@@ -202,6 +214,29 @@ export class ExcelExportService {
     ];
     detalle.addRows(reporte.gastos);
     detalle.getRow(1).font = { bold: true };
+
+    const arrayBuffer = await workbook.xlsx.writeBuffer();
+    return Buffer.from(arrayBuffer);
+  }
+
+  /** Orden de compra para MR: todo lo que todavia no ha llegado a Profutbol. */
+  async generarReporteUniformesMR(reporte: ReporteUniformesParaExportar): Promise<Buffer> {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Pro Futbol Antigua';
+    workbook.created = new Date();
+
+    const hoja = workbook.addWorksheet('Pedido a MR');
+    hoja.columns = [
+      { header: 'Jugador', key: 'nombreJugador', width: 28 },
+      { header: 'Numero', key: 'numero', width: 10 },
+      { header: 'Talla camiseta', key: 'tallaCamiseta', width: 16 },
+      { header: 'Nombre espalda', key: 'nombreEspalda', width: 20 },
+      { header: 'Talla guante', key: 'tallaGuante', width: 14 },
+      { header: 'Talla balon', key: 'tallaBalon', width: 12 },
+      { header: 'Contacto', key: 'contacto', width: 18 },
+    ];
+    hoja.addRows(reporte.pedidos);
+    hoja.getRow(1).font = { bold: true };
 
     const arrayBuffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(arrayBuffer);
