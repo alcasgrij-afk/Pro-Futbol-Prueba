@@ -457,6 +457,7 @@ model Producto {
   categoria ProductoCategoria
   precioQ   Decimal           @db.Decimal(10, 2)
   activo    Boolean           @default(true)
+  stock     Int               @default(0)
   items     VentaItem[]
   creadoEn  DateTime          @default(now())
 
@@ -556,8 +557,56 @@ model Arbitro {
 model ConceptoPago {
   id       String   @id @default(uuid())
   nombre   String
+  codigo   String?
   activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 
   @@map("conceptos_pago")
+}
+
+// ---------- Inventario (sub-proyecto 3) ----------
+
+enum TipoItemInventario {
+  PRODUCTO
+  EQUIPO
+}
+
+enum TipoMovimientoInventario {
+  VENTA
+  ANULACION
+  RESTOCK
+  AJUSTE
+  PERDIDA
+}
+
+/// Equipo/gear que no se vende (balones, conos, uniformes de practica, etc.)
+/// — solo conteo de stock, sin flujo de check-out/check-in.
+model ItemEquipo {
+  id        String   @id @default(uuid())
+  nombre    String
+  categoria String?
+  stock     Int      @default(0)
+  activo    Boolean  @default(true)
+  creadoEn  DateTime @default(now())
+
+  @@map("items_equipo")
+}
+
+/// Log de cambios de stock de un Producto o ItemEquipo. Reusa el patron
+/// polimorfico tipoReferencia/referenciaId ya usado en Pago/Reembolso
+/// (tipoItem/itemId aqui), sin FK real por la misma razon: Prisma no
+/// expresa una FK polimorfica de dos columnas.
+model MovimientoInventario {
+  id                     String                    @id @default(uuid())
+  tipoItem               TipoItemInventario
+  itemId                 String
+  tipoMovimiento         TipoMovimientoInventario
+  cantidad               Int // delta con signo: negativo en VENTA, positivo en RESTOCK/ANULACION
+  motivo                 String?
+  referenciaId           String? // p.ej. ventaId cuando tipoMovimiento = VENTA | ANULACION
+  registradoPorUsuarioId String?
+  creadoEn               DateTime                  @default(now())
+
+  @@index([tipoItem, itemId])
+  @@map("movimientos_inventario")
 }

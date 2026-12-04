@@ -441,6 +441,7 @@ export interface ProductoDTO {
   categoria: ProductoCategoria;
   precioQ: number;
   activo: boolean;
+  stock: number;
   creadoEn: string;
 }
 
@@ -587,6 +588,7 @@ export interface ArbitroDTO {
 export interface ConceptoPagoDTO {
   id: string;
   nombre: string;
+  codigo?: string | null;
   activo: boolean;
   creadoEn: string;
 }
@@ -664,4 +666,61 @@ export interface ReporteCierreDTO {
     cantidad: number;
   };
   netoQ: number;
+}
+
+// ---------- Inventario (sub-proyecto 3) ----------
+
+export enum TipoItemInventario {
+  PRODUCTO = 'PRODUCTO',
+  EQUIPO = 'EQUIPO',
+}
+
+export enum TipoMovimientoInventario {
+  VENTA = 'VENTA',
+  ANULACION = 'ANULACION',
+  RESTOCK = 'RESTOCK',
+  AJUSTE = 'AJUSTE',
+  PERDIDA = 'PERDIDA',
+}
+
+export interface ItemEquipoDTO {
+  id: string;
+  nombre: string;
+  categoria?: string | null;
+  stock: number;
+  activo: boolean;
+  creadoEn: string;
+}
+
+export interface MovimientoInventarioDTO {
+  id: string;
+  tipoItem: TipoItemInventario;
+  itemId: string;
+  tipoMovimiento: TipoMovimientoInventario;
+  cantidad: number;
+  motivo?: string | null;
+  referenciaId?: string | null;
+  registradoPorUsuarioId?: string | null;
+  creadoEn: string;
+}
+
+export interface CrearItemEquipoInput {
+  nombre: string;
+  categoria?: string;
+  stock?: number;
+}
+
+export interface ActualizarItemEquipoInput {
+  nombre?: string;
+  categoria?: string;
+  activo?: boolean;
+}
+
+/** Movimiento manual de stock. VENTA/ANULACION los crea VentasService internamente. */
+export interface CrearMovimientoInventarioInput {
+  tipoItem: TipoItemInventario;
+  itemId: string;
+  tipoMovimiento: TipoMovimientoInventario.RESTOCK | TipoMovimientoInventario.AJUSTE | TipoMovimientoInventario.PERDIDA;
+  cantidad: number;
+  motivo?: string;
 }

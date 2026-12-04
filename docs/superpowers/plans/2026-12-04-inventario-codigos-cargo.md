@@ -1716,19 +1716,28 @@ function MovimientoModal({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [signoAjuste, setSignoAjuste] = useState<'+' | '-'>('+');
   const requiereMotivo = tipoMovimiento !== TipoMovimientoInventario.RESTOCK;
 
+  // Convencion del backend (MovimientosInventarioService.crear): RESTOCK y
+  // PERDIDA mandan una magnitud positiva (PERDIDA se decrementa internamente
+  // en el servidor); AJUSTE manda un delta con signo, porque una correccion
+  // puede ir en cualquier direccion (ej. un recuento encuentra mas stock del
+  // registrado).
   async function guardar() {
     setCargando(true);
     setError(null);
     try {
-      const cantidadNumero = Number(cantidad);
-      const delta = tipoMovimiento === TipoMovimientoInventario.RESTOCK ? Math.abs(cantidadNumero) : -Math.abs(cantidadNumero);
+      const cantidadMagnitud = Math.abs(Number(cantidad));
+      const cantidadFinal =
+        tipoMovimiento === TipoMovimientoInventario.AJUSTE
+          ? signoAjuste === '+' ? cantidadMagnitud : -cantidadMagnitud
+          : cantidadMagnitud;
       await api.crearMovimientoInventario({
         tipoItem,
         itemId,
         tipoMovimiento,
-        cantidad: delta,
+        cantidad: cantidadFinal,
         ...(motivo.trim() ? { motivo: motivo.trim() } : {}),
       });
       onGuardado();
@@ -1773,6 +1782,24 @@ function MovimientoModal({
             className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
           />
         </label>
+
+        {tipoMovimiento === TipoMovimientoInventario.AJUSTE && (
+          <label className="block text-xs font-medium text-gray-600">
+            Direccion del ajuste
+            <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
+              {(['+', '-'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSignoAjuste(s)}
+                  className={`flex-1 min-h-9 text-xs font-semibold rounded ${signoAjuste === s ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                >
+                  {s === '+' ? 'Sumar (encontrado)' : 'Restar (faltante)'}
+                </button>
+              ))}
+            </div>
+          </label>
+        )}
 
         <label className="block text-xs font-medium text-gray-600">
           Motivo{requiereMotivo ? '' : ' (opcional)'}

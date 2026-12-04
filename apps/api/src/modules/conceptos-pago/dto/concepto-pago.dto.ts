@@ -17,6 +17,12 @@ export class ActualizarConceptoPagoDto {
   @MaxLength(60)
   nombre?: string;
 
+  @ApiPropertyOptional({ example: 'ARB-01' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  codigo?: string;
+
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()

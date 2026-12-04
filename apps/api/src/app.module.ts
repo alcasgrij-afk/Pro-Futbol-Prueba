@@ -20,6 +20,8 @@ import { GastosModule } from './modules/gastos/gastos.module';
 import { UniformesModule } from './modules/uniformes/uniformes.module';
 import { ArbitrosModule } from './modules/arbitros/arbitros.module';
 import { ConceptosPagoModule } from './modules/conceptos-pago/conceptos-pago.module';
+import { ItemsEquipoModule } from './modules/items-equipo/items-equipo.module';
+import { MovimientosInventarioModule } from './modules/movimientos-inventario/movimientos-inventario.module';
 import { SuperadminModule } from './modules/superadmin/superadmin.module';
 import { AppController } from './app.controller';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -50,6 +52,8 @@ import { RolesGuard } from './common/guards/roles.guard';
     UniformesModule,
     ArbitrosModule,
     ConceptosPagoModule,
+    ItemsEquipoModule,
+    MovimientosInventarioModule,
     SuperadminModule,
   ],
   controllers: [AppController],

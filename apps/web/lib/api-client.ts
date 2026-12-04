@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput, ItemEquipoDTO, MovimientoInventarioDTO, CrearItemEquipoInput, ActualizarItemEquipoInput, CrearMovimientoInventarioInput } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -306,8 +306,29 @@ export const api = {
   crearConceptoPago: (datos: { nombre: string }) =>
     request<ConceptoPagoDTO>('/conceptos-pago', { method: 'POST', body: JSON.stringify(datos) }),
 
-  actualizarConceptoPago: (id: string, datos: { nombre?: string; activo?: boolean }) =>
+  actualizarConceptoPago: (id: string, datos: { nombre?: string; codigo?: string; activo?: boolean }) =>
     request<ConceptoPagoDTO>(`/conceptos-pago/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+
+  listarItemsEquipo: (activo?: boolean) =>
+    request<ItemEquipoDTO[]>(`/items-equipo${activo !== undefined ? `?activo=${activo}` : ''}`),
+
+  crearItemEquipo: (datos: CrearItemEquipoInput) =>
+    request<ItemEquipoDTO>('/items-equipo', { method: 'POST', body: JSON.stringify(datos) }),
+
+  actualizarItemEquipo: (id: string, datos: ActualizarItemEquipoInput) =>
+    request<ItemEquipoDTO>(`/items-equipo/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+
+  crearMovimientoInventario: (datos: CrearMovimientoInventarioInput) =>
+    request<MovimientoInventarioDTO>('/movimientos-inventario', { method: 'POST', body: JSON.stringify(datos) }),
+
+  listarMovimientosInventario: (filtros: { tipoItem?: string; itemId?: string; desde?: string; hasta?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filtros.tipoItem) params.set('tipoItem', filtros.tipoItem);
+    if (filtros.itemId) params.set('itemId', filtros.itemId);
+    if (filtros.desde) params.set('desde', filtros.desde);
+    if (filtros.hasta) params.set('hasta', filtros.hasta);
+    return request<MovimientoInventarioDTO[]>(`/movimientos-inventario?${params.toString()}`);
+  },
 
   // ---- Torneos (Fase 3) ----
 

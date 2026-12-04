@@ -20,7 +20,9 @@ export default function CatalogosCobroTab() {
   const [nombreArbitro, setNombreArbitro] = useState('');
   const [telefonoArbitro, setTelefonoArbitro] = useState('');
   const [nombreConcepto, setNombreConcepto] = useState('');
-  const [editando, setEditando] = useState<{ tipo: 'arbitro' | 'concepto'; id: string; nombre: string } | null>(null);
+  const [editando, setEditando] = useState<
+    { tipo: 'arbitro'; id: string; nombre: string } | { tipo: 'concepto'; id: string; nombre: string; codigo: string } | null
+  >(null);
 
   const cargar = useCallback(() => {
     api
@@ -184,9 +186,22 @@ export default function CatalogosCobroTab() {
                       onChange={(e) => setEditando({ ...editando, nombre: e.target.value })}
                       className="min-h-9 flex-1 rounded-md border border-gray-400 px-2 text-sm"
                     />
+                    <input
+                      type="text"
+                      placeholder="Codigo (opcional)"
+                      maxLength={30}
+                      value={editando.codigo}
+                      onChange={(e) => setEditando({ ...editando, codigo: e.target.value })}
+                      className="min-h-9 w-32 rounded-md border border-gray-400 px-2 text-sm"
+                    />
                     <button
                       onClick={() =>
-                        ejecutar(() => api.actualizarConceptoPago(c.id, { nombre: editando.nombre.trim() }))
+                        ejecutar(() =>
+                          api.actualizarConceptoPago(c.id, {
+                            nombre: editando.nombre.trim(),
+                            codigo: editando.codigo.trim(),
+                          }),
+                        )
                       }
                       className="min-h-9 px-3 bg-navy text-white rounded-md text-xs font-semibold"
                     >
@@ -198,9 +213,12 @@ export default function CatalogosCobroTab() {
                   </>
                 ) : (
                   <>
-                    <span className={`flex-1 ${c.activo ? '' : 'text-gray-400 line-through'}`}>{c.nombre}</span>
+                    <span className={`flex-1 ${c.activo ? '' : 'text-gray-400 line-through'}`}>
+                      {c.nombre}
+                      {c.codigo ? <span className="text-gray-500"> · {c.codigo}</span> : null}
+                    </span>
                     <button
-                      onClick={() => setEditando({ tipo: 'concepto', id: c.id, nombre: c.nombre })}
+                      onClick={() => setEditando({ tipo: 'concepto', id: c.id, nombre: c.nombre, codigo: c.codigo ?? '' })}
                       className="min-h-9 px-3 text-xs font-semibold text-navy hover:underline"
                     >
                       Renombrar

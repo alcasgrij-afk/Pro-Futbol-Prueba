@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { GatewayPago, TipoPagoReferencia } from '@profutbol/shared-types';
+import { GatewayPago, TipoItemInventario, TipoMovimientoInventario, TipoPagoReferencia } from '@profutbol/shared-types';
 import { VentasService } from './ventas.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ClientesService } from '../clientes/clientes.service';
@@ -11,16 +11,20 @@ describe('VentasService.crear', () => {
   let clientesService: any;
   let pagosService: any;
 
-  const producto = { id: 'prod-1', nombre: 'Agua', precioQ: '10' };
+  const producto = { id: 'prod-1', nombre: 'Agua', precioQ: '10', stock: 10 };
 
   beforeEach(() => {
     prisma = {
-      producto: { findMany: jest.fn().mockResolvedValue([producto]) },
+      producto: {
+        findMany: jest.fn().mockResolvedValue([producto]),
+        update: jest.fn().mockResolvedValue({}),
+      },
       venta: {
         create: jest.fn().mockImplementation(({ data }) =>
           Promise.resolve({ id: 'venta-1', clienteId: data.clienteId ?? null, montoTotalQ: data.montoTotalQ, items: [] }),
         ),
       },
+      movimientoInventario: { create: jest.fn().mockResolvedValue({}) },
     };
     clientesService = { buscarOCrear: jest.fn() };
     pagosService = {
@@ -71,6 +75,66 @@ describe('VentasService.crear', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(pagosService.cobrarEfectivo).not.toHaveBeenCalled();
   });
+
+  it('rechaza la venta cuando el stock es insuficiente', async () => {
+    prisma.producto.findMany.mockResolvedValue([{ ...producto, stock: 1 }]);
+
+    await expect(
+      service.crear({ items: [{ productoId: 'prod-1', cantidad: 2 }] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.venta.create).not.toHaveBeenCalled();
+    expect(pagosService.cobrarEfectivo).not.toHaveBeenCalled();
+  });
+
+  it('decrementa el stock y registra un movimiento VENTA por cada linea', async () => {
+    await service.crear({ items: [{ productoId: 'prod-1', cantidad: 2 }] });
+
+    expect(prisma.producto.update).toHaveBeenCalledWith({
+      where: { id: 'prod-1' },
+      data: { stock: { decrement: 2 } },
+    });
+    expect(prisma.movimientoInventario.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tipoItem: TipoItemInventario.PRODUCTO,
+        itemId: 'prod-1',
+        tipoMovimiento: TipoMovimientoInventario.VENTA,
+        cantidad: -2,
+        referenciaId: 'venta-1',
+      }),
+    });
+  });
+
+  it('agrupa lineas repetidas del mismo producto antes de validar y decrementar el stock', async () => {
+    prisma.producto.findMany.mockResolvedValue([{ ...producto, stock: 3 }]);
+
+    await service.crear({
+      items: [
+        { productoId: 'prod-1', cantidad: 2 },
+        { productoId: 'prod-1', cantidad: 1 },
+      ],
+    });
+
+    expect(prisma.producto.update).toHaveBeenCalledTimes(1);
+    expect(prisma.producto.update).toHaveBeenCalledWith({
+      where: { id: 'prod-1' },
+      data: { stock: { decrement: 3 } },
+    });
+    expect(prisma.movimientoInventario.create).toHaveBeenCalledTimes(1);
+    expect(prisma.movimientoInventario.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ cantidad: -3 }),
+    });
+  });
+
+  it('no decrementa stock ni registra movimiento si el cobro falla', async () => {
+    pagosService.cobrarEfectivo.mockRejectedValue(new Error('gateway caido'));
+
+    await expect(service.crear({ items: [{ productoId: 'prod-1', cantidad: 2 }] })).rejects.toThrow(
+      'gateway caido',
+    );
+
+    expect(prisma.producto.update).not.toHaveBeenCalled();
+    expect(prisma.movimientoInventario.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('VentasService.anular', () => {
@@ -86,12 +150,14 @@ describe('VentasService.anular', () => {
           id: 'venta-1',
           estado: 'COMPLETADA',
           montoTotalQ: '150',
-          items: [],
+          items: [{ productoId: 'prod-1', cantidad: 3 }],
           cliente: null,
         }),
         update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'venta-1', estado: data.estado })),
       },
       reembolso: { create: jest.fn().mockResolvedValue({ id: 'reembolso-1' }) },
+      producto: { update: jest.fn().mockResolvedValue({}) },
+      movimientoInventario: { create: jest.fn().mockResolvedValue({}) },
     };
     clientesService = {};
     pagosService = {};
@@ -139,5 +205,30 @@ describe('VentasService.anular', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.reembolso.create).not.toHaveBeenCalled();
     expect(prisma.venta.update).not.toHaveBeenCalled();
+  });
+
+  it('restaura el stock y registra ANULACION por cada linea cuando el reembolso es por el total', async () => {
+    await service.anular('venta-1', { metodoPago: GatewayPago.EFECTIVO });
+
+    expect(prisma.producto.update).toHaveBeenCalledWith({
+      where: { id: 'prod-1' },
+      data: { stock: { increment: 3 } },
+    });
+    expect(prisma.movimientoInventario.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tipoItem: TipoItemInventario.PRODUCTO,
+        itemId: 'prod-1',
+        tipoMovimiento: TipoMovimientoInventario.ANULACION,
+        cantidad: 3,
+        referenciaId: 'venta-1',
+      }),
+    });
+  });
+
+  it('no toca el stock cuando el reembolso es parcial', async () => {
+    await service.anular('venta-1', { metodoPago: GatewayPago.EFECTIVO, montoQ: 50 });
+
+    expect(prisma.producto.update).not.toHaveBeenCalled();
+    expect(prisma.movimientoInventario.create).not.toHaveBeenCalled();
   });
 });

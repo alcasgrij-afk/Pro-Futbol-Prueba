@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoVenta, GatewayPago, TipoPagoReferencia } from '@profutbol/shared-types';
+import { EstadoVenta, GatewayPago, TipoItemInventario, TipoMovimientoInventario, TipoPagoReferencia } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ClientesService } from '../clientes/clientes.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -18,14 +18,25 @@ export class VentasService {
       ? await this.clientesService.buscarOCrear(dto.clienteTelefono, dto.clienteNombre ?? '')
       : null;
 
+    const cantidadPorProducto = new Map<string, number>();
+    for (const item of dto.items) {
+      cantidadPorProducto.set(item.productoId, (cantidadPorProducto.get(item.productoId) ?? 0) + item.cantidad);
+    }
+    const itemsAgrupados = Array.from(cantidadPorProducto, ([productoId, cantidad]) => ({ productoId, cantidad }));
+
     const productos = await this.prisma.producto.findMany({
-      where: { id: { in: dto.items.map((i) => i.productoId) } },
+      where: { id: { in: itemsAgrupados.map((i) => i.productoId) } },
     });
     const productosPorId = new Map(productos.map((p) => [p.id, p]));
 
-    const lineas = dto.items.map((item) => {
+    const lineas = itemsAgrupados.map((item) => {
       const producto = productosPorId.get(item.productoId);
       if (!producto) throw new BadRequestException(`Producto ${item.productoId} no encontrado.`);
+      if (producto.stock < item.cantidad) {
+        throw new BadRequestException(
+          `Stock insuficiente de ${producto.nombre}: pedido ${item.cantidad}, disponible ${producto.stock}.`,
+        );
+      }
       const precioUnitarioQ = Number(producto.precioQ);
       return {
         productoId: producto.id,
@@ -55,6 +66,22 @@ export class VentasService {
       gateway: dto.metodoPago,
       codigoAutorizacion: dto.codigoAutorizacion,
     });
+
+    for (const linea of lineas) {
+      await this.prisma.producto.update({
+        where: { id: linea.productoId },
+        data: { stock: { decrement: linea.cantidad } },
+      });
+      await this.prisma.movimientoInventario.create({
+        data: {
+          tipoItem: TipoItemInventario.PRODUCTO,
+          itemId: linea.productoId,
+          tipoMovimiento: TipoMovimientoInventario.VENTA,
+          cantidad: -linea.cantidad,
+          referenciaId: venta.id,
+        },
+      });
+    }
 
     return { ...venta, numeroRecibo: pago.numeroRecibo, gateway: pago.gateway, codigoAutorizacion: pago.codigoAutorizacion };
   }
@@ -108,6 +135,25 @@ export class VentasService {
         nota: dto.nota,
       },
     });
+
+    if (montoQ === montoTotalQ) {
+      for (const item of venta.items) {
+        if (!item.productoId) continue;
+        await this.prisma.producto.update({
+          where: { id: item.productoId },
+          data: { stock: { increment: item.cantidad } },
+        });
+        await this.prisma.movimientoInventario.create({
+          data: {
+            tipoItem: TipoItemInventario.PRODUCTO,
+            itemId: item.productoId,
+            tipoMovimiento: TipoMovimientoInventario.ANULACION,
+            cantidad: item.cantidad,
+            referenciaId: id,
+          },
+        });
+      }
+    }
 
     return this.prisma.venta.update({ where: { id }, data: { estado: EstadoVenta.ANULADA } });
   }
