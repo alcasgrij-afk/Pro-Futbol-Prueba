@@ -19,6 +19,7 @@ export default function AdminTorneosPage() {
     categoria: '',
     maxEquipos: 16,
     cuotaInscripcionQ: 0,
+    tarifaArbitroQ: 0,
     fechaLimiteInscripcion: '',
   });
 
@@ -46,6 +47,7 @@ export default function AdminTorneosPage() {
         categoria: '',
         maxEquipos: 16,
         cuotaInscripcionQ: 0,
+        tarifaArbitroQ: 0,
         fechaLimiteInscripcion: '',
       });
     } catch (err) {
@@ -104,6 +106,7 @@ export default function AdminTorneosPage() {
               >
                 <option value={FormatoTorneo.LIGA}>Todos contra todos (Liga)</option>
                 <option value={FormatoTorneo.ELIMINACION_DIRECTA}>Eliminación directa</option>
+                <option value={FormatoTorneo.RELAMPAGO}>Relámpago (formato corto)</option>
               </select>
             </label>
             <label className="space-y-1">
@@ -122,6 +125,17 @@ export default function AdminTorneosPage() {
               <input
                 value={form.cuotaInscripcionQ}
                 onChange={(e) => setForm({ ...form, cuotaInscripcionQ: parseFloat(e.target.value) || 0 })}
+                type="number"
+                min="0"
+                step="1"
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-sm text-gray-700">Tarifa por árbitro (Q0 = sin cobro)</span>
+              <input
+                value={form.tarifaArbitroQ}
+                onChange={(e) => setForm({ ...form, tarifaArbitroQ: parseFloat(e.target.value) || 0 })}
                 type="number"
                 min="0"
                 step="1"

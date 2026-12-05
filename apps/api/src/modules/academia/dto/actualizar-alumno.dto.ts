@@ -87,4 +87,14 @@ export class ActualizarAlumnoDto {
   @IsOptional()
   @IsBoolean()
   autorizaParticipacion?: boolean;
+
+  @ApiPropertyOptional({ example: 'O+' })
+  @IsOptional()
+  @IsString()
+  tipoSangre?: string;
+
+  @ApiPropertyOptional({ example: true, description: 'Marcar cuando ya se agrego al contacto al grupo de WhatsApp.' })
+  @IsOptional()
+  @IsBoolean()
+  contactoAgregadoWhatsapp?: boolean;
 }

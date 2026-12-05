@@ -227,16 +227,16 @@ async function main() {
   });
 
   const equiposData = [
-    { id: 'demo-equipo-1', nombre: 'Demo FC Volcán', capitanNombre: 'Josué Panjoj', capitanTelefono: '50092001', jugadores: ['Josué Panjoj', 'Elder Coc', 'Mynor Sac'] },
-    { id: 'demo-equipo-2', nombre: 'Demo Deportivo Antigua', capitanNombre: 'Rudy Chavajay', capitanTelefono: '50092002', jugadores: ['Rudy Chavajay', 'Estuardo Mux', 'Selvin Ba'] },
-    { id: 'demo-equipo-3', nombre: 'Demo Real Chajón', capitanNombre: 'Wilmer Tuy', capitanTelefono: '50092003', jugadores: ['Wilmer Tuy', 'Nery Cutzal', 'Edwin Sisay'] },
-    { id: 'demo-equipo-4', nombre: 'Demo Atlético Combo', capitanNombre: 'Fredy Choc', capitanTelefono: '50092004', jugadores: ['Fredy Choc', 'Amilcar Us', 'Danilo Tay'] },
+    { id: 'demo-equipo-1', nombre: 'Demo FC Volcán', representanteNombre: 'Josué Panjoj', representanteTelefono: '50092001', jugadores: ['Josué Panjoj', 'Elder Coc', 'Mynor Sac'] },
+    { id: 'demo-equipo-2', nombre: 'Demo Deportivo Antigua', representanteNombre: 'Rudy Chavajay', representanteTelefono: '50092002', jugadores: ['Rudy Chavajay', 'Estuardo Mux', 'Selvin Ba'] },
+    { id: 'demo-equipo-3', nombre: 'Demo Real Chajón', representanteNombre: 'Wilmer Tuy', representanteTelefono: '50092003', jugadores: ['Wilmer Tuy', 'Nery Cutzal', 'Edwin Sisay'] },
+    { id: 'demo-equipo-4', nombre: 'Demo Atlético Combo', representanteNombre: 'Fredy Choc', representanteTelefono: '50092004', jugadores: ['Fredy Choc', 'Amilcar Us', 'Danilo Tay'] },
   ];
   for (const e of equiposData) {
     await prisma.equipo.upsert({
       where: { torneoId_nombre: { torneoId: torneo.id, nombre: e.nombre } },
       update: {},
-      create: { id: e.id, torneoId: torneo.id, nombre: e.nombre, capitanNombre: e.capitanNombre, capitanTelefono: e.capitanTelefono, jugadores: e.jugadores },
+      create: { id: e.id, torneoId: torneo.id, nombre: e.nombre, representanteNombre: e.representanteNombre, representanteTelefono: e.representanteTelefono, jugadores: e.jugadores },
     });
   }
 
@@ -288,14 +288,14 @@ async function main() {
   // dependa de uno solo. Equipo + cuota de inscripcion via este helper.
   async function registrarEquipo(
     torneoId: string,
-    equipo: { id: string; nombre: string; capitanNombre: string; capitanTelefono: string; jugadores: string[] },
+    equipo: { id: string; nombre: string; representanteNombre: string; representanteTelefono: string; jugadores: string[] },
     pago: { id: string; estado: EstadoPago; gateway: GatewayPago; creadoEn: string; confirmadoEn?: string },
     cuotaQ: number,
   ) {
     await prisma.equipo.upsert({
       where: { torneoId_nombre: { torneoId, nombre: equipo.nombre } },
       update: {},
-      create: { id: equipo.id, torneoId, nombre: equipo.nombre, capitanNombre: equipo.capitanNombre, capitanTelefono: equipo.capitanTelefono, jugadores: equipo.jugadores },
+      create: { id: equipo.id, torneoId, nombre: equipo.nombre, representanteNombre: equipo.representanteNombre, representanteTelefono: equipo.representanteTelefono, jugadores: equipo.jugadores },
     });
     await prisma.pago.upsert({
       where: { id: pago.id },
@@ -319,10 +319,10 @@ async function main() {
     },
   });
   await registrarEquipo(torneo2.id,
-    { id: 'demo-equipo-5', nombre: 'Demo Juventud FC', capitanNombre: 'Hector Lares', capitanTelefono: '50092005', jugadores: ['Hector Lares', 'Axel Toc'] },
+    { id: 'demo-equipo-5', nombre: 'Demo Juventud FC', representanteNombre: 'Hector Lares', representanteTelefono: '50092005', jugadores: ['Hector Lares', 'Axel Toc'] },
     { id: 'demo-pago-equipo-5', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.EFECTIVO, creadoEn: '2026-09-20T10:00:00', confirmadoEn: '2026-09-20T10:05:00' }, 80);
   await registrarEquipo(torneo2.id,
-    { id: 'demo-equipo-6', nombre: 'Demo Halcones Antigua', capitanNombre: 'Brayan Sis', capitanTelefono: '50092006', jugadores: ['Brayan Sis', 'Yovani Sac'] },
+    { id: 'demo-equipo-6', nombre: 'Demo Halcones Antigua', representanteNombre: 'Brayan Sis', representanteTelefono: '50092006', jugadores: ['Brayan Sis', 'Yovani Sac'] },
     { id: 'demo-pago-equipo-6', estado: EstadoPago.PENDIENTE, gateway: GatewayPago.BAC, creadoEn: '2026-09-22T10:00:00' }, 80);
 
   const torneo3 = await prisma.torneo.upsert({
@@ -336,10 +336,10 @@ async function main() {
     },
   });
   await registrarEquipo(torneo3.id,
-    { id: 'demo-equipo-7', nombre: 'Demo Rayo Veloz', capitanNombre: 'Nestor Quej', capitanTelefono: '50092007', jugadores: ['Nestor Quej', 'Ottoniel Chen'] },
+    { id: 'demo-equipo-7', nombre: 'Demo Rayo Veloz', representanteNombre: 'Nestor Quej', representanteTelefono: '50092007', jugadores: ['Nestor Quej', 'Ottoniel Chen'] },
     { id: 'demo-pago-equipo-7', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.NEONET, creadoEn: '2026-09-25T10:00:00', confirmadoEn: '2026-09-25T10:03:00' }, 60);
   await registrarEquipo(torneo3.id,
-    { id: 'demo-equipo-8', nombre: 'Demo Tigres del Valle', capitanNombre: 'Ismael Boch', capitanTelefono: '50092008', jugadores: ['Ismael Boch', 'Rolando Perez'] },
+    { id: 'demo-equipo-8', nombre: 'Demo Tigres del Valle', representanteNombre: 'Ismael Boch', representanteTelefono: '50092008', jugadores: ['Ismael Boch', 'Rolando Perez'] },
     { id: 'demo-pago-equipo-8', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.EFECTIVO, creadoEn: '2026-09-26T10:00:00', confirmadoEn: '2026-09-26T10:04:00' }, 60);
 
   const torneo4 = await prisma.torneo.upsert({
@@ -353,16 +353,16 @@ async function main() {
     },
   });
   await registrarEquipo(torneo4.id,
-    { id: 'demo-equipo-9', nombre: 'Demo Unión Antigua', capitanNombre: 'Diego Cholotio', capitanTelefono: '50092009', jugadores: ['Diego Cholotio', 'Marco Sical'] },
+    { id: 'demo-equipo-9', nombre: 'Demo Unión Antigua', representanteNombre: 'Diego Cholotio', representanteTelefono: '50092009', jugadores: ['Diego Cholotio', 'Marco Sical'] },
     { id: 'demo-pago-equipo-9', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.EFECTIVO, creadoEn: '2026-06-26T10:00:00', confirmadoEn: '2026-06-26T10:05:00' }, 100);
   await registrarEquipo(torneo4.id,
-    { id: 'demo-equipo-10', nombre: 'Demo Estrella Roja', capitanNombre: 'Pedro Us', capitanTelefono: '50092010', jugadores: ['Pedro Us', 'Baltazar Che'] },
+    { id: 'demo-equipo-10', nombre: 'Demo Estrella Roja', representanteNombre: 'Pedro Us', representanteTelefono: '50092010', jugadores: ['Pedro Us', 'Baltazar Che'] },
     { id: 'demo-pago-equipo-10', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.BAC, creadoEn: '2026-06-27T10:00:00', confirmadoEn: '2026-06-27T10:04:00' }, 100);
   await registrarEquipo(torneo4.id,
-    { id: 'demo-equipo-11', nombre: 'Demo Fénix FC', capitanNombre: 'Jorge Cutz', capitanTelefono: '50092011', jugadores: ['Jorge Cutz', 'Samuel Pirir'] },
+    { id: 'demo-equipo-11', nombre: 'Demo Fénix FC', representanteNombre: 'Jorge Cutz', representanteTelefono: '50092011', jugadores: ['Jorge Cutz', 'Samuel Pirir'] },
     { id: 'demo-pago-equipo-11', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.NEONET, creadoEn: '2026-06-28T10:00:00', confirmadoEn: '2026-06-28T10:06:00' }, 100);
   await registrarEquipo(torneo4.id,
-    { id: 'demo-equipo-12', nombre: 'Demo Centinelas', capitanNombre: 'Carlos Yantuche', capitanTelefono: '50092012', jugadores: ['Carlos Yantuche', 'Amilcar Sojuel'] },
+    { id: 'demo-equipo-12', nombre: 'Demo Centinelas', representanteNombre: 'Carlos Yantuche', representanteTelefono: '50092012', jugadores: ['Carlos Yantuche', 'Amilcar Sojuel'] },
     { id: 'demo-pago-equipo-12', estado: EstadoPago.COMPLETADO, gateway: GatewayPago.EFECTIVO, creadoEn: '2026-06-29T10:00:00', confirmadoEn: '2026-06-29T10:05:00' }, 100);
 
   const partidosTorneo4 = [

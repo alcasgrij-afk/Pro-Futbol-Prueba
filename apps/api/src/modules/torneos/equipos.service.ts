@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoPago, TipoPagoReferencia } from '@prisma/client';
+import { EstadoPago, FormatoTorneo, TipoPagoReferencia } from '@prisma/client';
 import { GatewayPago } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PagosService } from '../pagos/pagos.service';
@@ -12,14 +12,15 @@ export class EquiposService {
     private readonly pagosService: PagosService,
   ) {}
 
-  private aDTO(e: { id: string; torneoId: string; nombre: string; capitanNombre: string | null; capitanTelefono: string | null; porteroNombre: string | null; creadoEn: Date }, cuotaPagada: boolean): EquipoDTO {
+  private aDTO(e: { id: string; torneoId: string; nombre: string; representanteNombre: string; representanteTelefono: string; porteroNombre: string | null; cancelado: boolean; creadoEn: Date }, cuotaPagada: boolean): EquipoDTO {
     return {
       id: e.id,
       torneoId: e.torneoId,
       nombre: e.nombre,
-      capitanNombre: e.capitanNombre,
-      capitanTelefono: e.capitanTelefono,
+      representanteNombre: e.representanteNombre,
+      representanteTelefono: e.representanteTelefono,
       porteroNombre: e.porteroNombre,
+      cancelado: e.cancelado,
       cuotaPagada,
       creadoEn: e.creadoEn.toISOString(),
     };
@@ -33,8 +34,8 @@ export class EquiposService {
   async inscribir(input: {
     torneoId: string;
     nombre: string;
-    capitanNombre?: string;
-    capitanTelefono?: string;
+    representanteNombre: string;
+    representanteTelefono: string;
     porteroNombre?: string;
     jugadores?: unknown;
     gateway?: GatewayPago;
@@ -45,7 +46,7 @@ export class EquiposService {
       throw new BadRequestException('El torneo no acepta inscripciones en este momento.');
     }
 
-    const count = await this.prisma.equipo.count({ where: { torneoId: input.torneoId } });
+    const count = await this.prisma.equipo.count({ where: { torneoId: input.torneoId, cancelado: false } });
     if (count >= torneo.maxEquipos) {
       throw new BadRequestException('El torneo alcanzo su cupo maximo de equipos.');
     }
@@ -61,8 +62,8 @@ export class EquiposService {
       data: {
         torneoId: input.torneoId,
         nombre: input.nombre,
-        capitanNombre: input.capitanNombre,
-        capitanTelefono: input.capitanTelefono,
+        representanteNombre: input.representanteNombre,
+        representanteTelefono: input.representanteTelefono,
         porteroNombre: input.porteroNombre,
         jugadores: (input.jugadores as object) ?? undefined,
       },
@@ -84,7 +85,7 @@ export class EquiposService {
   /** Equipos de un torneo con la cuotaPagada calculada al vuelo desde pagos. */
   async listarDeTorneo(torneoId: string): Promise<EquipoDTO[]> {
     const equipos = await this.prisma.equipo.findMany({
-      where: { torneoId },
+      where: { torneoId, cancelado: false },
       orderBy: { creadoEn: 'asc' },
     });
 
@@ -136,5 +137,39 @@ export class EquiposService {
         confirmadoEn: pago?.confirmadoEn ? pago.confirmadoEn.toISOString() : null,
       };
     });
+  }
+
+  /**
+   * Cancela la inscripcion/deposito de un equipo — solo permitido en torneos
+   * "relampago" (formato corto). Si ya habia un Pago EQUIPO completado, genera
+   * su Reembolso (mismo patron que VentasService.anular / PagosService.reembolsarReserva).
+   */
+  async cancelarInscripcion(equipoId: string, dto: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; nota?: string }) {
+    const equipo = await this.prisma.equipo.findUnique({ where: { id: equipoId }, include: { torneo: true } });
+    if (!equipo) throw new NotFoundException('Equipo no encontrado.');
+    if (equipo.torneo.formato !== FormatoTorneo.RELAMPAGO) {
+      throw new BadRequestException('Solo se puede cancelar la inscripcion en torneos relampago.');
+    }
+    if (equipo.cancelado) {
+      throw new BadRequestException('Este equipo ya esta cancelado.');
+    }
+
+    const pago = await this.prisma.pago.findFirst({
+      where: { tipoReferencia: TipoPagoReferencia.EQUIPO, referenciaId: equipoId, estado: EstadoPago.COMPLETADO },
+    });
+    if (pago) {
+      await this.prisma.reembolso.create({
+        data: {
+          tipoReferencia: TipoPagoReferencia.EQUIPO,
+          referenciaId: equipoId,
+          montoQ: pago.montoQ,
+          metodoPago: dto.metodoPago,
+          nota: dto.nota,
+        },
+      });
+    }
+
+    const actualizado = await this.prisma.equipo.update({ where: { id: equipoId }, data: { cancelado: true } });
+    return this.aDTO(actualizado, false);
   }
 }

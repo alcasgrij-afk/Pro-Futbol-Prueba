@@ -11,6 +11,7 @@ import EstadoTorneoBadge from '../../components/EstadoTorneoBadge';
 const ETIQUETA_FORMATO: Record<FormatoTorneo, string> = {
   [FormatoTorneo.LIGA]: 'Todos contra todos',
   [FormatoTorneo.ELIMINACION_DIRECTA]: 'Eliminación directa',
+  [FormatoTorneo.RELAMPAGO]: 'Relámpago',
 };
 
 export default function TorneosPage() {

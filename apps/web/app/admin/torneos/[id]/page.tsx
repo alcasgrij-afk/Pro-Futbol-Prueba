@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { FormatoTorneo, EstadoTorneo, EquipoDTO, PartidoDTO, PosicionDTO } from '@profutbol/shared-types';
+import Link from 'next/link';
+import { FormatoTorneo, EstadoTorneo, GatewayPago, EquipoDTO, PartidoDTO, PosicionDTO } from '@profutbol/shared-types';
 import { Trophy, WarningCircle } from '@phosphor-icons/react';
 import { ApiError, api, BracketResultado } from '../../../../lib/api-client';
 
@@ -16,7 +17,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
   const [penales, setPenales] = useState<Record<string, string>>({});
   const [pendientePenales, setPendientePenales] = useState<string | null>(null);
   const [campeon, setCampeon] = useState<string | null>(null);
-  const [nuevoEquipo, setNuevoEquipo] = useState({ nombre: '', capitanNombre: '', capitanTelefono: '', porteroNombre: '' });
+  const [nuevoEquipo, setNuevoEquipo] = useState({ nombre: '', representanteNombre: '', representanteTelefono: '', porteroNombre: '' });
   const [msgEquipo, setMsgEquipo] = useState('');
   // Goleadores opcionales por partido, capturados junto con el marcador.
   const [golDetalle, setGolDetalle] = useState<Record<string, { local: { jugador: string; goles: string }[]; visitante: { jugador: string; goles: string }[] }>>({});
@@ -84,18 +85,28 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
 
   async function agregarEquipo(e: React.FormEvent) {
     e.preventDefault();
-    if (!nuevoEquipo.nombre.trim()) return;
+    if (!nuevoEquipo.nombre.trim() || !nuevoEquipo.representanteNombre.trim() || !nuevoEquipo.representanteTelefono.trim()) return;
     try {
       await api.inscribirEquipo(id, {
         nombre: nuevoEquipo.nombre.trim(),
-        capitanNombre: nuevoEquipo.capitanNombre || undefined,
-        capitanTelefono: nuevoEquipo.capitanTelefono || undefined,
+        representanteNombre: nuevoEquipo.representanteNombre.trim(),
+        representanteTelefono: nuevoEquipo.representanteTelefono.trim(),
         porteroNombre: nuevoEquipo.porteroNombre || undefined,
       });
       const lista = await api.listarEquiposDeTorneo(id);
       setEquipos(lista);
-      setNuevoEquipo({ nombre: '', capitanNombre: '', capitanTelefono: '', porteroNombre: '' });
+      setNuevoEquipo({ nombre: '', representanteNombre: '', representanteTelefono: '', porteroNombre: '' });
       setMsgEquipo('Equipo agregado.');
+    } catch (e) {
+      setMsgEquipo(e instanceof ApiError ? e.message : (e as Error).message);
+    }
+  }
+
+  async function cancelarEquipo(equipoId: string) {
+    if (!confirm('Cancelar la inscripcion de este equipo?')) return;
+    try {
+      await api.cancelarEquipo(equipoId, { metodoPago: GatewayPago.EFECTIVO });
+      setEquipos(await api.listarEquiposDeTorneo(id));
     } catch (e) {
       setMsgEquipo(e instanceof ApiError ? e.message : (e as Error).message);
     }
@@ -198,6 +209,9 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
           <p className="text-gray-500">{torneo.formato === FormatoTorneo.LIGA ? 'Todos contra todos' : 'Eliminación directa'} · {equipos.length}/{torneo.maxEquipos} equipos · Cuota Q{torneo.cuotaInscripcionQ}</p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href={`/admin/torneos/${id}/reportes`} className="px-3 py-1.5 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-50">
+            Jugadores / reportes / apelaciones
+          </Link>
           <select
             value={torneo.estado}
             onChange={(e) => cambiarEstado(e.target.value as EstadoTorneo)}
@@ -234,18 +248,19 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
             <thead>
               <tr className="text-gray-500 text-left">
                 <th className="py-2">Equipo</th>
-                <th>Capitán</th>
+                <th>Representante</th>
                 <th>Teléfono</th>
                 <th>Portero</th>
                 <th className="text-center">Cuota</th>
+                {torneo.formato === FormatoTorneo.RELAMPAGO && <th className="text-center">Inscripción</th>}
               </tr>
             </thead>
             <tbody>
               {equipos.map((e) => (
-                <tr key={e.id} className="border-t border-gray-100">
+                <tr key={e.id} className={`border-t border-gray-100 ${e.cancelado ? 'opacity-50' : ''}`}>
                   <td className="py-2">{e.nombre}</td>
-                  <td className="py-2">{e.capitanNombre ?? '—'}</td>
-                  <td className="py-2">{e.capitanTelefono ?? '—'}</td>
+                  <td className="py-2">{e.representanteNombre}</td>
+                  <td className="py-2">{e.representanteTelefono}</td>
                   <td className="py-2">{e.porteroNombre ?? '—'}</td>
                   <td className="py-2 text-center">
                     {e.cuotaPagada ? (
@@ -254,6 +269,17 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                       <span className="px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800">Pendiente</span>
                     )}
                   </td>
+                  {torneo.formato === FormatoTorneo.RELAMPAGO && (
+                    <td className="py-2 text-center">
+                      {e.cancelado ? (
+                        <span className="text-xs text-gray-500">Cancelada</span>
+                      ) : (
+                        <button onClick={() => cancelarEquipo(e.id)} className="text-xs text-red-600 underline">
+                          Cancelar
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -271,18 +297,20 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
             />
           </label>
           <label className="space-y-1">
-            <span className="block text-xs text-gray-500">Capitán (opcional)</span>
+            <span className="block text-xs text-gray-500">Representante *</span>
             <input
-              value={nuevoEquipo.capitanNombre}
-              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, capitanNombre: e.target.value })}
+              value={nuevoEquipo.representanteNombre}
+              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, representanteNombre: e.target.value })}
+              required
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
             />
           </label>
           <label className="space-y-1">
-            <span className="block text-xs text-gray-500">Teléfono (opcional)</span>
+            <span className="block text-xs text-gray-500">Teléfono *</span>
             <input
-              value={nuevoEquipo.capitanTelefono}
-              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, capitanTelefono: e.target.value })}
+              value={nuevoEquipo.representanteTelefono}
+              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, representanteTelefono: e.target.value })}
+              required
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
             />
           </label>

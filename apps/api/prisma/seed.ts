@@ -77,11 +77,22 @@ async function main() {
     await prisma.producto.upsert({ where: { id: p.id }, update: {}, create: p });
   }
 
+  // ---- Conceptos de cobro de disciplina (editables desde /admin/pagos) ----
+  const conceptosDisciplina = [
+    { id: 'seed-concepto-tarjeta-amarilla', nombre: 'Tarjeta amarilla', codigo: 'TARJETA_AMARILLA', montoQ: 25 },
+    { id: 'seed-concepto-tarjeta-roja', nombre: 'Tarjeta roja', codigo: 'TARJETA_ROJA', montoQ: 50 },
+    { id: 'seed-concepto-apelacion', nombre: 'Apelacion', codigo: 'APELACION', montoQ: 100 },
+  ];
+  for (const c of conceptosDisciplina) {
+    await prisma.conceptoPago.upsert({ where: { id: c.id }, update: {}, create: c });
+  }
+
   console.log('Listo:');
   console.log(`  - ${canchaF5.nombre} (${canchaF5.id})`);
   console.log(`  - ${canchaF7.nombre} (${canchaF7.id})`);
   console.log(`  - Usuario admin: ${admin.email} / contrasena temporal: CambiarEsta123!`);
   console.log(`  - ${productos.length} productos de Caja sembrados`);
+  console.log(`  - ${conceptosDisciplina.length} conceptos de disciplina sembrados (montos editables en /admin/pagos)`);
 }
 
 main()

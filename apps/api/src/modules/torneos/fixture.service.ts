@@ -99,11 +99,12 @@ export class FixtureService {
     if (torneo.partidos.length > 0) {
       throw new BadRequestException('El fixture ya fue generado para este torneo.');
     }
-    if (torneo.equipos.length < 2) {
+    const equiposActivos = torneo.equipos.filter((e) => !e.cancelado);
+    if (equiposActivos.length < 2) {
       throw new BadRequestException('Se necesitan al menos 2 equipos para generar el fixture.');
     }
 
-    const ids = torneo.equipos.map((e) => e.id);
+    const ids = equiposActivos.map((e) => e.id);
     const pares =
       torneo.formato === FormatoTorneo.LIGA
         ? generarRondasLiga(ids).map((p) => ({ ...p, posicion: 0 }))

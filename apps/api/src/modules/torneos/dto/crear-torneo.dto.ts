@@ -36,6 +36,12 @@ export class CrearTorneoDto {
   @IsOptional()
   cuotaInscripcionQ?: number;
 
+  @ApiPropertyOptional({ example: 50, description: 'Tarifa por arbitro; el cobro multiplica por cantidadArbitros.' })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  tarifaArbitroQ?: number;
+
   @ApiPropertyOptional({ example: '2026-08-10' })
   @IsDateString()
   @IsOptional()

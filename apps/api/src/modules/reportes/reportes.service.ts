@@ -268,7 +268,7 @@ export class ReportesService {
       }
       case TipoPagoReferencia.EQUIPO: {
         const equipo = await this.prisma.equipo.findUnique({ where: { id: referenciaId } });
-        return equipo ? `Equipo ${equipo.nombre} (${equipo.capitanNombre ?? 'sin capitan'} · ${equipo.capitanTelefono ?? 'sin telefono'})` : 'Equipo no encontrado';
+        return equipo ? `Equipo ${equipo.nombre} (${equipo.representanteNombre} · ${equipo.representanteTelefono})` : 'Equipo no encontrado';
       }
       case TipoPagoReferencia.MENSUALIDAD: {
         const mensualidad = await this.prisma.academiaMensualidad.findUnique({

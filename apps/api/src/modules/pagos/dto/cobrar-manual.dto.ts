@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GatewayPago, TipoPagoReferencia } from '@profutbol/shared-types';
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
 
 /**
  * Cobro manual en sede (/admin/pagos). Solo arbitraje y conceptos del catalogo:
@@ -18,10 +18,22 @@ export class CobrarManualDto {
   @IsString()
   referenciaId: string;
 
-  @ApiProperty({ example: 150 })
+  @ApiPropertyOptional({ example: 150, description: 'Ignorado si tipo=ARBITRO+torneoId o el ConceptoPago tiene montoQ fijo.' })
+  @IsOptional()
   @IsNumber()
   @IsPositive({ message: 'El monto debe ser mayor a 0.' })
-  montoQ: number;
+  montoQ?: number;
+
+  @ApiPropertyOptional({ description: 'tipo=ARBITRO: torneo cuya tarifaArbitroQ fija el precio por arbitro.' })
+  @IsOptional()
+  @IsString()
+  torneoId?: string;
+
+  @ApiPropertyOptional({ example: 2, description: 'tipo=ARBITRO + torneoId: multiplica tarifaArbitroQ.' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  cantidadArbitros?: number;
 
   @ApiProperty({ example: GatewayPago.EFECTIVO, enum: [GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] })
   @IsIn([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA], {

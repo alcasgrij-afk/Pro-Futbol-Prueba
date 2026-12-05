@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput, ItemEquipoDTO, MovimientoInventarioDTO, CrearItemEquipoInput, ActualizarItemEquipoInput, CrearMovimientoInventarioInput } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput, ItemEquipoDTO, MovimientoInventarioDTO, CrearItemEquipoInput, ActualizarItemEquipoInput, CrearMovimientoInventarioInput, JugadorDTO, CrearJugadorInput, ReportePartidoDTO, CrearReportePartidoInput, ApelacionDTO, CrearApelacionInput, EstadoApelacion } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -306,10 +306,10 @@ export const api = {
   listarConceptosPago: (activo?: boolean) =>
     request<ConceptoPagoDTO[]>(`/conceptos-pago${activo !== undefined ? `?activo=${activo}` : ''}`),
 
-  crearConceptoPago: (datos: { nombre: string }) =>
+  crearConceptoPago: (datos: { nombre: string; montoQ?: number }) =>
     request<ConceptoPagoDTO>('/conceptos-pago', { method: 'POST', body: JSON.stringify(datos) }),
 
-  actualizarConceptoPago: (id: string, datos: { nombre?: string; codigo?: string; activo?: boolean }) =>
+  actualizarConceptoPago: (id: string, datos: { nombre?: string; codigo?: string; montoQ?: number | null; activo?: boolean }) =>
     request<ConceptoPagoDTO>(`/conceptos-pago/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
 
   listarItemsEquipo: (activo?: boolean) =>
@@ -349,6 +349,7 @@ export const api = {
     categoria?: string;
     maxEquipos?: number;
     cuotaInscripcionQ?: number;
+    tarifaArbitroQ?: number;
     fechaLimiteInscripcion?: string;
   }) => {
     // Omite campos opcionales vacios ('' / undefined) para no romper la validacion
@@ -357,11 +358,14 @@ export const api = {
     return request<TorneoDTO>('/torneos', { method: 'POST', body: JSON.stringify(body) });
   },
 
-  inscribirEquipo: (torneoId: string, datos: { nombre: string; capitanNombre?: string; capitanTelefono?: string; porteroNombre?: string; jugadores?: string[] }) =>
+  inscribirEquipo: (torneoId: string, datos: { nombre: string; representanteNombre: string; representanteTelefono: string; porteroNombre?: string; jugadores?: string[] }) =>
     request<{ equipo: EquipoDTO; redirectUrl: string | null; paymentId: string | null }>(`/torneos/${torneoId}/equipos`, {
       method: 'POST',
       body: JSON.stringify(datos),
     }),
+
+  cancelarEquipo: (equipoId: string, datos: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; nota?: string }) =>
+    request<EquipoDTO>(`/torneos/equipos/${equipoId}/cancelar`, { method: 'PATCH', body: JSON.stringify(datos) }),
 
   generarFixture: (torneoId: string) => request<PartidoDTO[]>(`/torneos/${torneoId}/fixture`, { method: 'POST' }),
 
@@ -391,6 +395,55 @@ export const api = {
     return request<EstadoCuentaEquipoDTO[]>(`/torneos/estado-cuenta?${params.toString()}`);
   },
 
+  // ---- Jugadores, reportes de partido, apelaciones (Fase 8) ----
+
+  registrarJugador: (equipoId: string, datos: CrearJugadorInput) =>
+    request<JugadorDTO>(`/torneos/equipos/${equipoId}/jugadores`, { method: 'POST', body: JSON.stringify(datos) }),
+
+  listarJugadores: (equipoId: string) => request<JugadorDTO[]>(`/torneos/equipos/${equipoId}/jugadores`),
+
+  /** Sube un archivo a Vercel Blob (foto de reporte o documento de jugador). No usa `request`: el body es FormData. */
+  async subirArchivoTorneo(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    let token = obtenerToken();
+    let respuesta = await fetch('/api/torneos/uploads', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (respuesta.status === 401) {
+      token = await refrescarAccessToken();
+      if (token) {
+        respuesta = await fetch('/api/torneos/uploads', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+      } else {
+        borrarToken();
+      }
+    }
+    if (!respuesta.ok) throw new ApiError(respuesta.status, 'No se pudo subir el archivo.');
+    return respuesta.json();
+  },
+
+  crearReportePartido: (datos: CrearReportePartidoInput) =>
+    request<ReportePartidoDTO>('/torneos/reportes-partido', { method: 'POST', body: JSON.stringify(datos) }),
+
+  listarReportesPartido: (torneoId: string, horaInicio?: string) =>
+    request<(ReportePartidoDTO & { jornada: number; fechaJuego: string | null; horaInicio: string | null; equipoNombre: string; arbitroNombre: string })[]>(
+      `/torneos/${torneoId}/reportes-partido${horaInicio ? `?horaInicio=${horaInicio}` : ''}`,
+    ),
+
+  presentarApelacion: (datos: CrearApelacionInput) =>
+    request<ApelacionDTO>('/torneos/apelaciones', { method: 'POST', body: JSON.stringify(datos) }),
+
+  resolverApelacion: (id: string, estado: EstadoApelacion.APROBADA | EstadoApelacion.RECHAZADA) =>
+    request<ApelacionDTO>(`/torneos/apelaciones/${id}/resolver`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
+
+  listarApelaciones: (equipoId: string) => request<ApelacionDTO[]>(`/torneos/equipos/${equipoId}/apelaciones`),
+
   // ---- Academia (Fase 4) ----
 
   listarAlumnos: (filtros: { categoria?: string; activo?: boolean } = {}) => {
@@ -416,6 +469,8 @@ export const api = {
     medicamentosPlanApoyo?: string;
     autorizaFotos?: boolean | null;
     autorizaParticipacion: boolean;
+    tipoSangre?: string;
+    contactoAgregadoWhatsapp?: boolean;
   }) => {
     const body = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== '' && v != null));
     return request<AlumnoDTO>('/academia/alumnos', { method: 'POST', body: JSON.stringify(body) });
@@ -441,6 +496,8 @@ export const api = {
       medicamentosPlanApoyo?: string;
       autorizaFotos?: boolean | null;
       autorizaParticipacion?: boolean;
+      tipoSangre?: string;
+      contactoAgregadoWhatsapp?: boolean;
     },
   ) => {
     const body = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== '' && v != null));

@@ -21,7 +21,9 @@ export default function CatalogosCobroTab() {
   const [telefonoArbitro, setTelefonoArbitro] = useState('');
   const [nombreConcepto, setNombreConcepto] = useState('');
   const [editando, setEditando] = useState<
-    { tipo: 'arbitro'; id: string; nombre: string } | { tipo: 'concepto'; id: string; nombre: string; codigo: string } | null
+    | { tipo: 'arbitro'; id: string; nombre: string }
+    | { tipo: 'concepto'; id: string; nombre: string; codigo: string; montoQ: string }
+    | null
   >(null);
 
   const cargar = useCallback(() => {
@@ -194,12 +196,22 @@ export default function CatalogosCobroTab() {
                       onChange={(e) => setEditando({ ...editando, codigo: e.target.value })}
                       className="min-h-9 w-32 rounded-md border border-gray-400 px-2 text-sm"
                     />
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="Monto fijo (Q, opcional)"
+                      value={editando.montoQ}
+                      onChange={(e) => setEditando({ ...editando, montoQ: e.target.value })}
+                      className="min-h-9 w-36 rounded-md border border-gray-400 px-2 text-sm"
+                    />
                     <button
                       onClick={() =>
                         ejecutar(() =>
                           api.actualizarConceptoPago(c.id, {
                             nombre: editando.nombre.trim(),
                             codigo: editando.codigo.trim(),
+                            montoQ: editando.montoQ.trim() === '' ? null : Number(editando.montoQ),
                           }),
                         )
                       }
@@ -216,9 +228,12 @@ export default function CatalogosCobroTab() {
                     <span className={`flex-1 ${c.activo ? '' : 'text-gray-400 line-through'}`}>
                       {c.nombre}
                       {c.codigo ? <span className="text-gray-500"> · {c.codigo}</span> : null}
+                      {c.montoQ != null ? <span className="text-gray-500"> · Q{c.montoQ} fijo</span> : null}
                     </span>
                     <button
-                      onClick={() => setEditando({ tipo: 'concepto', id: c.id, nombre: c.nombre, codigo: c.codigo ?? '' })}
+                      onClick={() =>
+                        setEditando({ tipo: 'concepto', id: c.id, nombre: c.nombre, codigo: c.codigo ?? '', montoQ: c.montoQ != null ? String(c.montoQ) : '' })
+                      }
                       className="min-h-9 px-3 text-xs font-semibold text-navy hover:underline"
                     >
                       Renombrar

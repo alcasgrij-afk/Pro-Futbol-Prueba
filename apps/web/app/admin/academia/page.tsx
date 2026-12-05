@@ -27,6 +27,8 @@ const FORM_VACIO = {
   medicamentosPlanApoyo: '',
   autorizaFotos: null as boolean | null,
   autorizaParticipacion: false,
+  tipoSangre: '',
+  contactoAgregadoWhatsapp: false,
 };
 
 // Edad calculada a partir de la fecha de nacimiento, solo para mostrar (no se guarda).
@@ -149,6 +151,8 @@ function AcademiaContenido() {
       medicamentosPlanApoyo: a.medicamentosPlanApoyo ?? '',
       autorizaFotos: a.autorizaFotos,
       autorizaParticipacion: a.autorizaParticipacion,
+      tipoSangre: a.tipoSangre ?? '',
+      contactoAgregadoWhatsapp: a.contactoAgregadoWhatsapp,
     });
     setFoto(localStorage.getItem(fotoKey(a.id)));
     setError(null);
@@ -415,6 +419,18 @@ function AcademiaContenido() {
             <label className="space-y-1 block">
               <span className="block text-sm text-gray-700">Medicamentos o plan de atención durante el intensivo y otras necesidades de apoyo</span>
               <textarea value={form.medicamentosPlanApoyo} onChange={(e) => setForm({ ...form, medicamentosPlanApoyo: e.target.value })} rows={2} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-1 block">
+              <span className="block text-sm text-gray-700">Tipo de sangre (opcional)</span>
+              <input value={form.tipoSangre} onChange={(e) => setForm({ ...form, tipoSangre: e.target.value })} placeholder="O+, A-, etc." className="w-full max-w-[160px] rounded-md border border-gray-300 px-3 py-2 text-sm" />
+            </label>
+          </div>
+
+          <div className="space-y-4 bg-white border border-gray-200 rounded-lg p-4">
+            <h3 className="font-semibold text-gray-800">Contacto en grupo de WhatsApp</h3>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={form.contactoAgregadoWhatsapp} onChange={(e) => setForm({ ...form, contactoAgregadoWhatsapp: e.target.checked })} className="mt-0.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+              Ya se agregó al encargado al grupo de WhatsApp de la academia (marcar manualmente — no se envía automático).
             </label>
           </div>
 

@@ -103,6 +103,13 @@ export enum TallaBalon {
 export enum FormatoTorneo {
   LIGA = 'LIGA',
   ELIMINACION_DIRECTA = 'ELIMINACION_DIRECTA',
+  RELAMPAGO = 'RELAMPAGO',
+}
+
+export enum EstadoApelacion {
+  PENDIENTE = 'PENDIENTE',
+  APROBADA = 'APROBADA',
+  RECHAZADA = 'RECHAZADA',
 }
 
 export enum EstadoTorneo {
@@ -310,6 +317,7 @@ export interface TorneoDTO {
   categoria?: string | null;
   maxEquipos: number;
   cuotaInscripcionQ: number;
+  tarifaArbitroQ: number;
   fechaInicio?: string | null;
   fechaLimiteInscripcion?: string | null;
   estado: EstadoTorneo;
@@ -321,9 +329,10 @@ export interface EquipoDTO {
   id: string;
   torneoId: string;
   nombre: string;
-  capitanNombre?: string | null;
-  capitanTelefono?: string | null;
+  representanteNombre: string;
+  representanteTelefono: string;
   porteroNombre?: string | null;
+  cancelado: boolean;
   cuotaPagada: boolean;
   creadoEn: string;
 }
@@ -366,6 +375,7 @@ export interface PartidoDTO {
   penalesGanadorId?: string | null;
   penalesGanadorNombre?: string | null;
   jugado: boolean;
+  horaInicio?: string | null; // "HH:mm", para el filtro de impresion por franja horaria
 }
 
 export interface PosicionDTO {
@@ -379,6 +389,73 @@ export interface PosicionDTO {
   gc: number;
   dif: number;
   puntos: number;
+}
+
+// ---------- Torneos: jugadores, reportes de partido, apelaciones (Fase 8) ----------
+
+export interface JugadorDTO {
+  id: string;
+  equipoId: string;
+  nombre: string;
+  numero?: number | null;
+  dpi: string;
+  documentoIdUrl: string;
+  esMenor: boolean;
+  autorizacionMenorUrl?: string | null;
+  creadoEn: string;
+}
+
+export interface CrearJugadorInput {
+  nombre: string;
+  numero?: number;
+  dpi: string;
+  documentoIdUrl: string;
+  esMenor: boolean;
+  autorizacionMenorUrl?: string;
+}
+
+export interface ReportePartidoDTO {
+  id: string;
+  partidoId: string;
+  equipoId: string;
+  arbitroId: string;
+  faltas: number;
+  tarjetasAmarillas: number;
+  tarjetasRojas: number;
+  expulsiones: number;
+  fotoUrl: string;
+  creadoEn: string;
+}
+
+export interface CrearReportePartidoInput {
+  partidoId: string;
+  equipoId: string;
+  arbitroId: string;
+  faltas: number;
+  tarjetasAmarillas: number;
+  tarjetasRojas: number;
+  expulsiones: number;
+  fotoUrl: string;
+}
+
+export interface ApelacionDTO {
+  id: string;
+  equipoId: string;
+  partidoId?: string | null;
+  motivo: string;
+  estado: EstadoApelacion;
+  creadoEn: string;
+}
+
+export interface CrearApelacionInput {
+  equipoId: string;
+  partidoId?: string;
+  motivo: string;
+}
+
+/** Respuesta del endpoint generico de subida (Vercel Blob) usado por jugadores y reportes de partido. */
+export interface SubirArchivoResponse {
+  url: string;
 }
 
 // ---------- Academia (Fase 4) ----------
@@ -405,6 +482,8 @@ export interface AlumnoDTO {
   medicamentosPlanApoyo: string | null;
   autorizaFotos: boolean | null;
   autorizaParticipacion: boolean;
+  tipoSangre: string | null;
+  contactoAgregadoWhatsapp: boolean;
   activo: boolean;
   creadoEn: string;
 }
@@ -592,6 +671,8 @@ export interface ConceptoPagoDTO {
   id: string;
   nombre: string;
   codigo?: string | null;
+  /** Si esta seteado, el cobro usa este monto fijo (no el que mande el cliente). */
+  montoQ?: number | null;
   activo: boolean;
   creadoEn: string;
 }
@@ -600,12 +681,21 @@ export interface ConceptoPagoDTO {
  * Cobro manual en sede desde /admin/pagos. Solo conceptos que NO son reservas
  * (las reservas se cobran unicamente desde Caja) ni mensualidades (esas usan
  * el endpoint propio de academia, que ya las ata al alumno).
+ *
+ * montoQ es opcional: se ignora (y el server calcula el monto real) cuando
+ * tipo=ARBITRO + torneoId (tarifaArbitroQ * cantidadArbitros) o cuando el
+ * ConceptoPago referenciado tiene montoQ fijo. Sigue siendo obligatorio para
+ * un concepto sin monto fijo o un cobro de arbitro sin torneo asociado.
  */
 export interface CobrarManualInput {
   tipo: TipoPagoReferencia.ARBITRO | TipoPagoReferencia.MANUAL;
   /** Id del Arbitro (tipo=ARBITRO) o del ConceptoPago (tipo=MANUAL). */
   referenciaId: string;
-  montoQ: number;
+  montoQ?: number;
+  /** tipo=ARBITRO: torneo cuya tarifaArbitroQ fija el precio por arbitro. */
+  torneoId?: string;
+  /** tipo=ARBITRO + torneoId: multiplica tarifaArbitroQ. */
+  cantidadArbitros?: number;
   metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
   codigoAutorizacion?: string;
   nota?: string;

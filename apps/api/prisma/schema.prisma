@@ -118,6 +118,13 @@ enum TallaBalon {
 enum FormatoTorneo {
   LIGA
   ELIMINACION_DIRECTA
+  RELAMPAGO
+}
+
+enum EstadoApelacion {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
 }
 
 enum EstadoTorneo {
@@ -322,6 +329,7 @@ model Torneo {
   categoria             String?
   maxEquipos            Int           @default(16)
   cuotaInscripcionQ     Decimal       @default(0) @db.Decimal(10, 2) // Q0 = sin cobro
+  tarifaArbitroQ        Decimal       @default(0) @db.Decimal(10, 2) // por arbitro; el cobro multiplica por cantidadArbitros
   fechaInicio           DateTime?     @db.Date
   fechaLimiteInscripcion DateTime?    @db.Date
   estado                EstadoTorneo  @default(INSCRIPCIONES_ABIERTAS)
@@ -338,13 +346,18 @@ model Equipo {
   torneoId        String
   torneo          Torneo   @relation(fields: [torneoId], references: [id], onDelete: Cascade)
   nombre          String
-  capitanNombre   String?
-  capitanTelefono String?
+  representanteNombre   String
+  representanteTelefono String
   porteroNombre   String? // portero titular designado, para el ranking de mejor arquero
   jugadores       Json? // lista de nombres/posiciones
+  // Solo aplica a torneos RELAMPAGO (ver EquiposService.cancelarInscripcion).
+  cancelado       Boolean  @default(false)
   partidosLocal   Partido[] @relation("PartidoLocal")
   partidosVisitante Partido[] @relation("PartidoVisitante")
   penalesGanadorPartidos Partido[] @relation("PartidoPenalGanador")
+  jugadoresDoc    Jugador[]
+  reportesPartido ReportePartido[]
+  apelaciones     Apelacion[]
   creadoEn        DateTime @default(now())
 
   @@unique([torneoId, nombre])
@@ -370,9 +383,69 @@ model Partido {
   penalesGanadorId String?
   penalesGanador Equipo?  @relation("PartidoPenalGanador", fields: [penalesGanadorId], references: [id], onDelete: SetNull)
   fechaJuego     DateTime? @db.Date
+  horaInicio     String?  // "HH:mm", para el filtro de impresion por franja horaria
+  reportes       ReportePartido[]
+  apelaciones    Apelacion[]
   creadoEn       DateTime @default(now())
 
   @@map("partidos")
+}
+
+/// Jugador registrado en un equipo para un torneo, con documentacion (Fase 8).
+/// torneoId esta denormalizado desde equipo.torneoId para poder exigir, con un
+/// solo indice unico, que el mismo DPI no juegue por dos equipos del MISMO torneo.
+model Jugador {
+  id                   String   @id @default(uuid())
+  equipo               Equipo   @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  equipoId             String
+  torneoId             String
+  nombre               String
+  numero               Int?
+  dpi                  String
+  documentoIdUrl       String // cedula/DPI depositado (Vercel Blob)
+  esMenor              Boolean  @default(false)
+  autorizacionMenorUrl String? // obligatorio solo si esMenor=true (ver JugadoresService)
+  creadoEn             DateTime @default(now())
+
+  @@unique([torneoId, dpi])
+  @@map("jugadores")
+}
+
+/// Reporte de partido que el arbitro completa por cada equipo (Fase 8): faltas,
+/// tarjetas, expulsiones y foto. Las tarjetas disparan un cobro automatico
+/// (ver PartidosService / ConceptoPago.montoQ).
+model ReportePartido {
+  id                String   @id @default(uuid())
+  partido           Partido  @relation(fields: [partidoId], references: [id], onDelete: Cascade)
+  partidoId         String
+  equipo            Equipo   @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  equipoId          String
+  arbitro           Arbitro  @relation(fields: [arbitroId], references: [id])
+  arbitroId         String
+  faltas            Int
+  tarjetasAmarillas Int
+  tarjetasRojas     Int
+  expulsiones       Int
+  fotoUrl           String // Vercel Blob
+  creadoEn          DateTime @default(now())
+
+  @@unique([partidoId, equipoId])
+  @@map("reportes_partido")
+}
+
+/// Apelacion de un equipo sobre un partido/resultado (Fase 8). La tarifa de
+/// apelacion se cobra al presentarla, sin importar el resultado.
+model Apelacion {
+  id        String          @id @default(uuid())
+  equipo    Equipo          @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  equipoId  String
+  partido   Partido?        @relation(fields: [partidoId], references: [id], onDelete: SetNull)
+  partidoId String?
+  motivo    String
+  estado    EstadoApelacion @default(PENDIENTE)
+  creadoEn  DateTime        @default(now())
+
+  @@map("apelaciones")
 }
 
 // ---------- Academia (Fase 4) ----------
@@ -402,6 +475,11 @@ model Alumno {
   autorizaFotos              Boolean?
   // Debe ser true para registrar un alumno nuevo (ver @Equals(true) en CrearAlumnoDto).
   autorizaParticipacion      Boolean  @default(false)
+  tipoSangre        String? // opcional, texto libre: "O+", "A-", etc.
+  // Marcado manual por staff cuando ya agrego al contacto al grupo de
+  // WhatsApp de la academia — no existe gateway de WhatsApp (ver
+  // AcademiaNotificacionesScanner), asi que esto no se automatiza.
+  contactoAgregadoWhatsapp Boolean @default(false)
   activo            Boolean       @default(true)
   mensualidades     AcademiaMensualidad[]
   asistencias       Asistencia[]
@@ -546,6 +624,7 @@ model Arbitro {
   nombre   String
   telefono String?
   activo   Boolean  @default(true)
+  reportesPartido ReportePartido[]
   creadoEn DateTime @default(now())
 
   @@map("arbitros")
@@ -559,6 +638,9 @@ model ConceptoPago {
   id       String   @id @default(uuid())
   nombre   String
   codigo   String?
+  // Si esta seteado, el cobro usa este monto (no el que mande el cliente) —
+  // ver PagosService.cobrarManual. Null = monto libre, como antes (compat).
+  montoQ   Decimal? @db.Decimal(10, 2)
   activo   Boolean  @default(true)
   creadoEn DateTime @default(now())
 

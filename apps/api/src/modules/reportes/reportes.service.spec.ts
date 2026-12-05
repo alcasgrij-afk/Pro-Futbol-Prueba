@@ -104,7 +104,7 @@ describe('ReportesService', () => {
       prisma.pago.findMany = jest.fn().mockResolvedValue([
         { id: 'pago-1', tipoReferencia: TipoPagoReferencia.EQUIPO, montoQ: 300, creadoEn: haceOchoDias },
       ]);
-      prisma.equipo.findUnique.mockResolvedValue({ nombre: 'Los Tigres', capitanNombre: 'Juan', capitanTelefono: '50255551234' });
+      prisma.equipo.findUnique.mockResolvedValue({ nombre: 'Los Tigres', representanteNombre: 'Juan', representanteTelefono: '50255551234' });
 
       const reporte = await service.morosidad(7);
 

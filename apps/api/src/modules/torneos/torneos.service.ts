@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { EstadoTorneo, TorneoDTO } from '@profutbol/shared-types';
+import { EstadoTorneo, FormatoTorneo, TorneoDTO } from '@profutbol/shared-types';
 
 @Injectable()
 export class TorneosService {
@@ -15,6 +15,7 @@ export class TorneosService {
       categoria: t.categoria,
       maxEquipos: t.maxEquipos,
       cuotaInscripcionQ: Number(t.cuotaInscripcionQ),
+      tarifaArbitroQ: Number(t.tarifaArbitroQ),
       fechaInicio: t.fechaInicio?.toISOString().slice(0, 10) ?? null,
       fechaLimiteInscripcion: t.fechaLimiteInscripcion?.toISOString().slice(0, 10) ?? null,
       estado: t.estado,
@@ -26,10 +27,11 @@ export class TorneosService {
   async crearTorneo(dto: {
     nombre: string;
     descripcion?: string;
-    formato: 'LIGA' | 'ELIMINACION_DIRECTA';
+    formato: FormatoTorneo;
     categoria?: string;
     maxEquipos?: number;
     cuotaInscripcionQ?: number;
+    tarifaArbitroQ?: number;
     fechaLimiteInscripcion?: string;
   }) {
     const torneo = await this.prisma.torneo.create({
@@ -40,6 +42,7 @@ export class TorneosService {
         categoria: dto.categoria,
         maxEquipos: dto.maxEquipos ?? 16,
         cuotaInscripcionQ: dto.cuotaInscripcionQ ?? 0,
+        tarifaArbitroQ: dto.tarifaArbitroQ ?? 0,
         fechaLimiteInscripcion: dto.fechaLimiteInscripcion ? new Date(dto.fechaLimiteInscripcion) : undefined,
       },
     });
@@ -71,8 +74,9 @@ export class TorneosService {
       equipos: torneo.equipos.map((e) => ({
         id: e.id,
         nombre: e.nombre,
-        capitanNombre: e.capitanNombre,
-        capitanTelefono: e.capitanTelefono,
+        representanteNombre: e.representanteNombre,
+        representanteTelefono: e.representanteTelefono,
+        cancelado: e.cancelado,
         cuotaPagada: false, // la pagina compone en vivo desde EquiposService
         creadoEn: e.creadoEn.toISOString(),
       })),

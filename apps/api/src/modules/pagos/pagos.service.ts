@@ -526,17 +526,29 @@ export class PagosService {
   async cobrarManual(dto: {
     tipo: TipoPagoReferencia.ARBITRO | TipoPagoReferencia.MANUAL;
     referenciaId: string;
-    montoQ: number;
+    montoQ?: number;
+    torneoId?: string;
+    cantidadArbitros?: number;
     metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
     codigoAutorizacion?: string;
     nota?: string;
   }) {
-    const conceptoSnapshot = await this.resolverConceptoManual(dto.tipo, dto.referenciaId);
+    const { conceptoSnapshot, montoFijoQ } = await this.resolverConceptoManual(dto.tipo, dto.referenciaId, dto.torneoId, dto.cantidadArbitros);
+
+    // El monto fijo (tarifa de arbitraje por torneo, o ConceptoPago.montoQ) nunca
+    // se confia al cliente — mismo criterio que el precio de reservas.
+    let montoQ = montoFijoQ;
+    if (montoQ === undefined) {
+      if (dto.montoQ === undefined) {
+        throw new BadRequestException('montoQ es obligatorio para este cobro (no tiene un monto fijo configurado).');
+      }
+      montoQ = dto.montoQ;
+    }
 
     return this.cobrarEfectivo({
       tipoReferencia: dto.tipo,
       referenciaId: dto.referenciaId,
-      montoQ: dto.montoQ,
+      montoQ,
       gateway: dto.metodoPago,
       codigoAutorizacion: dto.codigoAutorizacion,
       conceptoSnapshot,
@@ -547,16 +559,51 @@ export class PagosService {
   private async resolverConceptoManual(
     tipo: TipoPagoReferencia.ARBITRO | TipoPagoReferencia.MANUAL,
     referenciaId: string,
-  ): Promise<string> {
+    torneoId?: string,
+    cantidadArbitros?: number,
+  ): Promise<{ conceptoSnapshot: string; montoFijoQ?: number }> {
     if (tipo === TipoPagoReferencia.ARBITRO) {
       const arbitro = await this.prisma.arbitro.findUnique({ where: { id: referenciaId } });
       if (!arbitro || !arbitro.activo) throw new NotFoundException('Arbitro no encontrado o inactivo.');
-      return `Arbitraje — ${arbitro.nombre}`;
+
+      if (!torneoId) return { conceptoSnapshot: `Arbitraje — ${arbitro.nombre}` };
+
+      const torneo = await this.prisma.torneo.findUnique({ where: { id: torneoId } });
+      if (!torneo) throw new NotFoundException('Torneo no encontrado.');
+      const cantidad = cantidadArbitros ?? 1;
+      if (cantidad < 1) throw new BadRequestException('cantidadArbitros debe ser al menos 1.');
+      return {
+        conceptoSnapshot: `Arbitraje — ${arbitro.nombre} (${torneo.nombre} x${cantidad})`,
+        montoFijoQ: Number(torneo.tarifaArbitroQ) * cantidad,
+      };
     }
 
     const concepto = await this.prisma.conceptoPago.findUnique({ where: { id: referenciaId } });
     if (!concepto || !concepto.activo) throw new NotFoundException('Concepto de pago no encontrado o inactivo.');
-    return concepto.nombre;
+    return {
+      conceptoSnapshot: concepto.nombre,
+      montoFijoQ: concepto.montoQ == null ? undefined : Number(concepto.montoQ),
+    };
+  }
+
+  /**
+   * Cobro automatico de un ConceptoPago fijo por su `codigo` (ej. tarjetas de
+   * disciplina en torneos — ver ReportesPartidoService/ApelacionesService).
+   * El monto nunca lo decide el llamador: sale de ConceptoPago.montoQ * cantidad.
+   * referenciaId sigue la misma convencion que cobrarManual (id del
+   * ConceptoPago); a quien se le cobra queda en el texto de conceptoSnapshot.
+   */
+  async cobrarConceptoPorCodigo(codigo: string, cantidad: number, etiquetaDestino: string) {
+    const concepto = await this.prisma.conceptoPago.findFirst({ where: { codigo, activo: true } });
+    if (!concepto || concepto.montoQ == null) {
+      throw new BadRequestException(`No hay un ConceptoPago activo con monto fijo para el codigo "${codigo}".`);
+    }
+    return this.cobrarEfectivo({
+      tipoReferencia: TipoPagoReferencia.MANUAL,
+      referenciaId: concepto.id,
+      montoQ: Number(concepto.montoQ) * cantidad,
+      conceptoSnapshot: `${concepto.nombre} x${cantidad} — ${etiquetaDestino}`,
+    });
   }
 
   /**

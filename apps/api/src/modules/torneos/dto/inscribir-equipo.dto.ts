@@ -7,17 +7,15 @@ export class InscribirEquipoDto {
   @MaxLength(80)
   nombre: string;
 
-  @ApiPropertyOptional({ example: 'Juan Perez' })
+  @ApiProperty({ example: 'Juan Perez' })
   @IsString()
-  @IsOptional()
   @MaxLength(80)
-  capitanNombre?: string;
+  representanteNombre: string;
 
-  @ApiPropertyOptional({ example: '5555-1234' })
+  @ApiProperty({ example: '5555-1234' })
   @IsString()
-  @IsOptional()
   @MaxLength(20)
-  capitanTelefono?: string;
+  representanteTelefono: string;
 
   @ApiPropertyOptional({ example: ['Juan', 'Pedro'], description: 'Lista de jugadores' })
   @IsArray()

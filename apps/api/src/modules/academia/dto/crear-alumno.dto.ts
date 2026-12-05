@@ -89,4 +89,14 @@ export class CrearAlumnoDto {
   @ApiProperty({ example: true, description: 'Debe confirmarse para registrar al alumno.' })
   @Equals(true, { message: 'Debe confirmar la autorización de participación.' })
   autorizaParticipacion: boolean;
+
+  @ApiPropertyOptional({ example: 'O+' })
+  @IsOptional()
+  @IsString()
+  tipoSangre?: string;
+
+  @ApiPropertyOptional({ example: false, description: 'Marcar cuando ya se agrego al contacto al grupo de WhatsApp.' })
+  @IsOptional()
+  @IsBoolean()
+  contactoAgregadoWhatsapp?: boolean;
 }

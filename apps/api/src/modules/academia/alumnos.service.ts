@@ -44,6 +44,8 @@ export class AlumnosService {
         medicamentosPlanApoyo: dto.medicamentosPlanApoyo,
         autorizaFotos: dto.autorizaFotos,
         autorizaParticipacion: dto.autorizaParticipacion,
+        tipoSangre: dto.tipoSangre,
+        contactoAgregadoWhatsapp: dto.contactoAgregadoWhatsapp ?? false,
       },
     });
   }
@@ -89,6 +91,8 @@ export class AlumnosService {
         ...(dto.medicamentosPlanApoyo !== undefined ? { medicamentosPlanApoyo: dto.medicamentosPlanApoyo } : {}),
         ...(dto.autorizaFotos !== undefined ? { autorizaFotos: dto.autorizaFotos } : {}),
         ...(dto.autorizaParticipacion !== undefined ? { autorizaParticipacion: dto.autorizaParticipacion } : {}),
+        ...(dto.tipoSangre !== undefined ? { tipoSangre: dto.tipoSangre } : {}),
+        ...(dto.contactoAgregadoWhatsapp !== undefined ? { contactoAgregadoWhatsapp: dto.contactoAgregadoWhatsapp } : {}),
       },
     });
   }

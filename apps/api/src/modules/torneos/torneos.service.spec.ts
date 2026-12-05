@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TorneosService } from './torneos.service';
-import { EstadoTorneo } from '@profutbol/shared-types';
+import { EstadoTorneo, FormatoTorneo } from '@profutbol/shared-types';
 
 describe('TorneosService', () => {
   let service: TorneosService;
@@ -34,7 +34,7 @@ describe('TorneosService', () => {
         estado: 'INSCRIPCIONES_ABIERTAS',
         creadoEn: new Date(),
       });
-      const res = await service.crearTorneo({ nombre: 'Apertura', formato: 'LIGA' });
+      const res = await service.crearTorneo({ nombre: 'Apertura', formato: FormatoTorneo.LIGA });
       expect(res.maxEquipos).toBe(16);
       expect(res.cuotaInscripcionQ).toBe(0);
     });
@@ -59,7 +59,7 @@ describe('TorneosService', () => {
     it('incluye equipos y partidos con nombres', async () => {
       mockPrisma.torneo.findUnique.mockResolvedValue({
         id: 't1', nombre: 'A', descripcion: null, formato: 'LIGA', categoria: null, maxEquipos: 8, cuotaInscripcionQ: '100', fechaInicio: null, fechaLimiteInscripcion: null, estado: 'INSCRIPCIONES_ABIERTAS', creadoEn: new Date(),
-        equipos: [{ id: 'e1', nombre: 'Equipo A', capitanNombre: null, capitanTelefono: null, creadoEn: new Date() }],
+        equipos: [{ id: 'e1', nombre: 'Equipo A', representanteNombre: null, representanteTelefono: null, creadoEn: new Date() }],
         partidos: [{ id: 'p1', jornada: 1, ronda: null, localId: 'e1', visitanteId: null, golesLocal: null, golesVisitante: null, local: { nombre: 'Equipo A' }, visitante: null, creadoEn: new Date() }],
       });
       const res = await service.obtenerTorneo('t1');

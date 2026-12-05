@@ -7,6 +7,7 @@ import {
   type AcademiaMensualidadDTO,
   type ArbitroDTO,
   type ConceptoPagoDTO,
+  type TorneoDTO,
 } from '@profutbol/shared-types';
 import { api, ApiError, type PagoDetalle } from '../lib/api-client';
 
@@ -23,7 +24,7 @@ import { api, ApiError, type PagoDetalle } from '../lib/api-client';
 type Concepto =
   | { kind: 'MENSUALIDAD' }
   | { kind: 'ARBITRO' }
-  | { kind: 'MANUAL'; id: string; nombre: string };
+  | { kind: 'MANUAL'; id: string; nombre: string; montoFijoQ?: number | null };
 
 const MESES = [
   'Enero',
@@ -74,6 +75,11 @@ export default function NuevoCobroModal({
   const [arbitros, setArbitros] = useState<ArbitroDTO[] | null>(null);
   const [arbitroId, setArbitroId] = useState('');
   const [nuevoArbitro, setNuevoArbitro] = useState<{ nombre: string; telefono: string } | null>(null);
+  // Arbitraje atado a un torneo: la tarifa es fija (Torneo.tarifaArbitroQ) y se
+  // multiplica por la cantidad de arbitros — no se escribe el monto a mano.
+  const [torneos, setTorneos] = useState<TorneoDTO[]>([]);
+  const [torneoArbitroId, setTorneoArbitroId] = useState('');
+  const [cantidadArbitros, setCantidadArbitros] = useState(1);
 
   useEffect(() => {
     api
@@ -105,6 +111,8 @@ export default function NuevoCobroModal({
     setBusquedaAlumno('');
     setArbitroId('');
     setNuevoArbitro(null);
+    setTorneoArbitroId('');
+    setCantidadArbitros(1);
 
     if (concepto?.kind === 'MENSUALIDAD') {
       setMensualidades(null);
@@ -118,8 +126,20 @@ export default function NuevoCobroModal({
         .listarArbitros(true)
         .then(setArbitros)
         .catch(() => setArbitros([]));
+      api
+        .listarTorneos()
+        .then(setTorneos)
+        .catch(() => setTorneos([]));
+    }
+    if (concepto?.kind === 'MANUAL' && concepto.montoFijoQ != null) {
+      setMonto(String(concepto.montoFijoQ));
     }
   }, [concepto, mes, anio]);
+
+  const torneoArbitroSeleccionado = useMemo(
+    () => torneos.find((t) => t.id === torneoArbitroId) ?? null,
+    [torneos, torneoArbitroId],
+  );
 
   const pendientes = useMemo(() => {
     const lista = (mensualidades ?? []).filter((m) => !m.pagada);
@@ -132,7 +152,15 @@ export default function NuevoCobroModal({
     [mensualidades, mensualidadId],
   );
 
-  const montoNumero = concepto?.kind === 'MENSUALIDAD' ? (mensualidadSeleccionada?.montoQ ?? 0) : Number(monto);
+  const montoFijo =
+    concepto?.kind === 'MANUAL' && concepto.montoFijoQ != null
+      ? concepto.montoFijoQ
+      : concepto?.kind === 'ARBITRO' && torneoArbitroSeleccionado
+        ? torneoArbitroSeleccionado.tarifaArbitroQ * cantidadArbitros
+        : null;
+
+  const montoNumero =
+    concepto?.kind === 'MENSUALIDAD' ? (mensualidadSeleccionada?.montoQ ?? 0) : montoFijo ?? Number(monto);
 
   const tarjetaValida = metodoPago !== GatewayPago.TARJETA || /^\d{6,12}$/.test(codigoAutorizacion);
 
@@ -180,6 +208,7 @@ export default function NuevoCobroModal({
         tipo: concepto.kind === 'ARBITRO' ? TipoPagoReferencia.ARBITRO : TipoPagoReferencia.MANUAL,
         referenciaId,
         montoQ: montoNumero,
+        ...(concepto.kind === 'ARBITRO' && torneoArbitroId ? { torneoId: torneoArbitroId, cantidadArbitros } : {}),
         metodoPago,
         ...pos,
         ...(nota.trim() ? { nota: nota.trim() } : {}),
@@ -231,7 +260,7 @@ export default function NuevoCobroModal({
               {conceptos.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setConcepto({ kind: 'MANUAL', id: c.id, nombre: c.nombre })}
+                  onClick={() => setConcepto({ kind: 'MANUAL', id: c.id, nombre: c.nombre, montoFijoQ: c.montoQ })}
                   className="min-h-14 px-3 py-2 text-sm font-semibold rounded-lg border-2 border-gray-300 text-gray-700 bg-gray-50 hover:bg-gray-100"
                 >
                   {c.nombre}
@@ -362,6 +391,34 @@ export default function NuevoCobroModal({
                     />
                   </div>
                 )}
+                <label className="block text-xs font-medium text-gray-600">
+                  Torneo (opcional — fija la tarifa por árbitro)
+                  <select
+                    value={torneoArbitroId}
+                    onChange={(e) => setTorneoArbitroId(e.target.value)}
+                    className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm bg-white"
+                  >
+                    <option value="">Sin torneo (monto libre)</option>
+                    {torneos.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nombre} (Q{t.tarifaArbitroQ}/árbitro)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {torneoArbitroId && (
+                  <label className="block text-xs font-medium text-gray-600">
+                    Cantidad de árbitros
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={cantidadArbitros}
+                      onChange={(e) => setCantidadArbitros(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
+                    />
+                  </label>
+                )}
               </div>
             )}
 
@@ -374,9 +431,10 @@ export default function NuevoCobroModal({
                     inputMode="decimal"
                     min="0"
                     step="0.01"
-                    value={monto}
+                    value={montoFijo != null ? montoFijo : monto}
                     onChange={(e) => setMonto(e.target.value)}
-                    className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
+                    readOnly={montoFijo != null}
+                    className={`mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm ${montoFijo != null ? 'bg-gray-100' : ''}`}
                   />
                 </label>
                 <label className="block text-xs font-medium text-gray-600">

@@ -38,7 +38,8 @@ describe('PagosService — cobros en sede', () => {
       },
       reciboContador: { upsert: jest.fn().mockResolvedValue({ anio: 2026, ultimoNumero: 1 }) },
       arbitro: { findUnique: jest.fn() },
-      conceptoPago: { findUnique: jest.fn() },
+      conceptoPago: { findUnique: jest.fn(), findFirst: jest.fn() },
+      torneo: { findUnique: jest.fn() },
       academiaMensualidad: { findMany: jest.fn().mockResolvedValue([]) },
       reembolso: { create: jest.fn().mockResolvedValue({ id: 'reembolso-1' }) },
     };
@@ -225,6 +226,71 @@ describe('PagosService — cobros en sede', () => {
           metodoPago: GatewayPago.EFECTIVO,
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('ARBITRO + torneoId: calcula tarifaArbitroQ * cantidadArbitros, ignora montoQ del cliente', async () => {
+      prisma.arbitro.findUnique.mockResolvedValue({ id: 'arb-1', nombre: 'Carlos Ramirez', activo: true });
+      prisma.torneo.findUnique.mockResolvedValue({ id: 't1', nombre: 'Apertura', tarifaArbitroQ: '50' });
+
+      await service.cobrarManual({
+        tipo: TipoPagoReferencia.ARBITRO,
+        referenciaId: 'arb-1',
+        torneoId: 't1',
+        cantidadArbitros: 3,
+        montoQ: 1, // debe ser ignorado
+        metodoPago: GatewayPago.EFECTIVO,
+      });
+
+      expect(prisma.pago.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ montoQ: 150 }) }),
+      );
+    });
+
+    it('MANUAL con ConceptoPago.montoQ fijo: usa ese monto, ignora montoQ del cliente', async () => {
+      prisma.conceptoPago.findUnique.mockResolvedValue({ id: 'con-1', nombre: 'Tarjeta amarilla', activo: true, montoQ: '25' });
+
+      await service.cobrarManual({
+        tipo: TipoPagoReferencia.MANUAL,
+        referenciaId: 'con-1',
+        montoQ: 999, // debe ser ignorado
+        metodoPago: GatewayPago.EFECTIVO,
+      });
+
+      expect(prisma.pago.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ montoQ: 25 }) }),
+      );
+    });
+
+    it('sin monto fijo y sin montoQ del cliente: rechaza', async () => {
+      prisma.conceptoPago.findUnique.mockResolvedValue({ id: 'con-1', nombre: 'Otro', activo: true, montoQ: null });
+
+      await expect(
+        service.cobrarManual({ tipo: TipoPagoReferencia.MANUAL, referenciaId: 'con-1', metodoPago: GatewayPago.EFECTIVO }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('cobrarConceptoPorCodigo', () => {
+    it('rechaza si no hay un ConceptoPago activo con monto fijo para ese codigo', async () => {
+      prisma.conceptoPago.findFirst.mockResolvedValue(null);
+      await expect(service.cobrarConceptoPorCodigo('TARJETA_AMARILLA', 1, 'Equipo X')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('cobra montoQ * cantidad y snapshotea a quien se le cobro', async () => {
+      prisma.conceptoPago.findFirst.mockResolvedValue({ id: 'con-1', nombre: 'Tarjeta amarilla', montoQ: '25' });
+
+      await service.cobrarConceptoPorCodigo('TARJETA_AMARILLA', 2, 'Equipo Los Tigres');
+
+      expect(prisma.pago.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tipoReferencia: TipoPagoReferencia.MANUAL,
+            referenciaId: 'con-1',
+            montoQ: 50,
+            conceptoSnapshot: 'Tarjeta amarilla x2 — Equipo Los Tigres',
+          }),
+        }),
+      );
     });
   });
 
