@@ -39,18 +39,51 @@ abiertos, no un incidente de producción:
   `@typescript-eslint/parser` (agruparlo con el major de ESLint) — no
   hecho todavía, pendiente de que se pida explícitamente.
 
-## En diseño (2026-12-03): Inventario + códigos de cargo (sub-proyecto 3)
+## Cerrado (2026-12-04): sub-proyecto 4 "Reservas UX fixes"
 
-Scope definido vía brainstorming, spec escrita (sin commitear aún —
-pendiente de revisión del usuario): `docs/superpowers/specs/2026-12-03-inventario-codigos-cargo-design.md`.
-Agrega stock real a `Producto` (bloquea venta si no hay stock, restaura en
-anulación completa), un modelo nuevo `ItemEquipo` para gear que no se vende
-(balones, conos, uniformes — solo conteo, sin check-out/check-in), un log de
-movimientos (`MovimientoInventario`, mismo patrón polimórfico que
-`Pago`/`Reembolso`) y un campo `codigo` en `ConceptoPago` para reportes
-internos. Sin plan de implementación todavía — siguiente paso es
-`writing-plans` una vez el usuario apruebe la spec. Sub-proyecto 4 (Reservas
-UX fixes) sigue en la cola, aún sin explorar.
+Se evaluó usar `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance.
+Resultado: **nada que hacer** — todo lo que ese doc listaba sobre reservas
+(público `/reservar` y admin `(dashboard)/reservas/page.tsx`) ya quedó
+corregido por el rediseño del chat (tema chattemplate) y la re-auditoría del
+2026-09-14 (sección de abajo): contraste C2/C3, modal M1 (`ConfirmarModal`
+ya tiene `role="dialog"`/focus trap/Escape/`useId()`), M3/M7/M8, M10/m1/m10/
+m11/m12. El único ítem reservas-adyacente que queda abierto es **m13**
+(patrón de confirmación inconsistente: `admin/academia/page.tsx` sigue con
+`confirm()` nativo) — pero el fix ahí es en la página de academia, no en
+reservas, fuera de alcance de este sub-proyecto. Sin trabajo pendiente bajo
+este título; los ítems de `UI_REVIEW.md` que sí quedan abiertos son de
+otras páginas (contraste dark-theme del admin C1, labels de formularios en
+torneos/academia M2, tablas sin overflow M4, header admin sin wrap M5,
+`ChatWidget` sin clamp de viewport M6, inputs sin fondo en torneos M9,
+m2-m9) y no se atacaron aquí — quedan en `UI_REVIEW.md` para cuando se
+decida revisar esas páginas.
+
+## Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)
+
+- **Stock real en `Producto`** — se valida y decrementa al vender, se
+  restaura en anulación completa. Líneas repetidas del mismo producto en una
+  venta se agrupan antes de validar/decrementar; el stock solo se mueve
+  después de confirmado el cobro (no antes).
+- **Nuevo modelo `ItemEquipo`** para gear que no se vende (balones, conos,
+  uniformes) — solo conteo, sin check-out/check-in.
+- **`MovimientoInventario`** — log polimórfico (mismo patrón que
+  `Pago`/`Reembolso`): `VentasService` escribe `VENTA`/`ANULACION`
+  internamente; staff aplica `RESTOCK`/`AJUSTE`/`PERDIDA` vía endpoint manual
+  con auditoría de quién lo hizo. Validación: `RESTOCK`/`PERDIDA` rechazan
+  cantidad ≤0, `AJUSTE` rechaza 0; `PERDIDA` se guarda como delta negativo.
+- **Campo `codigo` en `ConceptoPago`** para filtrar reportes internos.
+- **Página nueva `/admin/inventario`** (productos + equipo, historial,
+  badge de stock bajo).
+- Spec en `docs/superpowers/specs/2026-12-03-inventario-codigos-cargo-design.md`,
+  plan en `docs/superpowers/plans/2026-12-04-inventario-codigos-cargo.md`,
+  implementación en commit `2bf161a` (specs/plan en `70348f9`/`ed238d8`).
+- **Verificado (2026-12-04):** 213/213 tests, `npm run build` limpio (API +
+  web, 29/29 rutas).
+- **⚠️ Pendiente antes de producción:** igual que con `pagos_devoluciones`
+  (sección de abajo), la migración `20261204120000_inventario_codigos_cargo`
+  no se corrió contra Postgres real en esta sesión (Docker Desktop no estaba
+  disponible) — correr `npx prisma migrate deploy && npx prisma generate` en
+  `apps/api` antes/durante el deploy.
 
 ## Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)
 
@@ -1038,5 +1071,7 @@ verificación en browser.
 | Staff accounts + UI rol-aware + DateStepper | 4 usuarios de staff (2 admin, 2 recepción) creados en local y producción; sidebar oculta "Reportes"/VIP para no-ADMIN (backend ya restringía, esto es solo UI); `DateStepper` con aceleración por press-and-hold en Resumen Diario y Caja | ✅ resuelto (2026-12-02, commit `b1d666e`) |
 | Módulo Uniformes | Pedidos de camiseta (talla/número/nombre/espalda) + guante/balón opcional, dos etapas de entrega (MR→padre), orden de compra Excel para MR, 2 reportes imprimibles | ✅ resuelto (2026-12-02, commit `0488771`, spec `d1db56b`), ver sección nueva "Resuelto (2026-12-02, módulo Uniformes)" |
 | TRANSFERENCIA + Reembolsos (ventas/reservas) | Nuevo método de pago, modelo `Reembolso` polimórfico, lista "Ventas de hoy" con anular/reembolsar, cierre de caja netea reembolsos | ✅ resuelto (2026-12-03, commit `8141365`, spec `3579f80`) — ⚠️ migración `20261203120000_pagos_devoluciones` sin aplicar contra DB real; ⚠️ alerta Dependabot del push sin verificar (`gh` no instalado en esta máquina); ver sección nueva "Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)" |
+| Inventario + códigos de cargo (sub-proyecto 3) | Stock real en `Producto` (bloquea/restaura en venta/anulación), `ItemEquipo` para gear no vendible, log polimórfico `MovimientoInventario` (mismo patrón que `Pago`/`Reembolso`), campo `codigo` en `ConceptoPago`, página nueva `/admin/inventario` | ✅ resuelto (2026-12-04, commit `2bf161a`, spec `70348f9`, plan `ed238d8`) — verificado en esta sesión (tras el `/clear` que dejó esto sin reconciliar): 213/213 tests, build limpio (API+web, 29/29 rutas), lint limpio; ⚠️ migración `20261204120000_inventario_codigos_cargo` sin aplicar contra DB real (sin Docker en este sandbox); ver sección nueva "Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)" |
+| Reservas UX fixes (sub-proyecto 4) | Se evaluó `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance | Cerrado sin trabajo (2026-12-04): todo lo que esa auditoría listaba sobre reservas (público `/reservar` + admin `(dashboard)/reservas`) ya estaba resuelto por el rediseño del chat y la re-auditoría 2026-09-14 (§11); el único ítem reservas-adyacente abierto (m13) es en realidad un fix de `admin/academia.page.tsx`, fuera de este sub-proyecto; ver sección nueva "Cerrado (2026-12-04): sub-proyecto 4" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
