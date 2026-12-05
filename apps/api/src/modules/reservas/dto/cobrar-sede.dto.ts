@@ -25,6 +25,14 @@ export class CobrarSedeDto {
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'horaInicio debe tener formato HH:mm.' })
   horaInicio: string;
 
+  // Reserva de varios bloques consecutivos (2-3 horas de una vez). Omitido =
+  // un solo bloque. Debe caer en un multiplo exacto del bloque de la cancha;
+  // ReservasService.crearReserva valida esto y cobra cantidadBloques * precio.
+  @ApiProperty({ example: '20:00', required: false })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'horaFin debe tener formato HH:mm.' })
+  horaFin?: string;
+
   @ApiProperty({ example: GatewayPago.EFECTIVO, enum: [GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA] })
   @IsIn([GatewayPago.EFECTIVO, GatewayPago.TARJETA, GatewayPago.TRANSFERENCIA], {
     message: 'metodoPago debe ser EFECTIVO, TARJETA o TRANSFERENCIA.',

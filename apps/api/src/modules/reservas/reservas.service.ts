@@ -72,13 +72,27 @@ export class ReservasService {
       }
     }
 
-    // Solo ESPECIAL/ACADEMIA pueden pedir un horaFin explicito (bloque
-    // multi-hora); NORMAL siempre usa un bloque de duracionBloqueMin, sin
-    // importar si el dto trae horaFin (evita que el endpoint publico
-    // extienda la duracion pagando el precio de un solo bloque).
+    // ESPECIAL/ACADEMIA (bloqueos de staff) honran cualquier horaFin explicito,
+    // sin relacion con duracionBloqueMin (son bloques libres, precio 0). NORMAL
+    // tambien puede pedir un horaFin, pero solo si cae en un multiplo exacto de
+    // duracionBloqueMin: el precio nunca se confia del cliente, se recalcula
+    // abajo como cantidadBloques * precio-de-un-bloque, asi que no hay forma de
+    // extender la duracion pagando el precio de un solo bloque.
     const esBloqueo = !!dto.tipo && dto.tipo !== TipoReserva.NORMAL;
-    const horaFinMin =
-      esBloqueo && dto.horaFin ? horaAMinutos(dto.horaFin) : horaInicioMin + cancha.duracionBloqueMin;
+    let horaFinMin = horaInicioMin + cancha.duracionBloqueMin;
+    let cantidadBloques = 1;
+    if (dto.horaFin) {
+      horaFinMin = horaAMinutos(dto.horaFin);
+      if (!esBloqueo) {
+        const duracionMin = horaFinMin - horaInicioMin;
+        if (duracionMin <= 0 || duracionMin % cancha.duracionBloqueMin !== 0) {
+          throw new BadRequestException(
+            `horaFin debe caer en un multiplo exacto del bloque de ${cancha.duracionBloqueMin} minutos de esta cancha.`,
+          );
+        }
+        cantidadBloques = duracionMin / cancha.duracionBloqueMin;
+      }
+    }
     if (horaFinMin <= horaInicioMin) {
       throw new BadRequestException('horaFin debe ser mayor que horaInicio.');
     }
@@ -98,7 +112,7 @@ export class ReservasService {
     }
 
     try {
-      return await this.crearReservaDentroDeLock(dto, cancha, horaInicioMin, horaFinMin);
+      return await this.crearReservaDentroDeLock(dto, cancha, horaInicioMin, horaFinMin, cantidadBloques);
     } finally {
       await this.redis.liberarLock(claveLock);
     }
@@ -109,6 +123,7 @@ export class ReservasService {
     cancha: { id: string; precioAnticipadoQ: Prisma.Decimal; precioSedeQ: Prisma.Decimal },
     horaInicioMin: number,
     horaFinMin: number,
+    cantidadBloques: number,
   ) {
     const cliente = await this.clientesService.buscarOCrear(dto.clienteTelefono, dto.clienteNombre);
 
@@ -116,7 +131,7 @@ export class ReservasService {
     // confirman de una vez, sin cobro ni timeout de liberacion.
     const esBloqueo = !!dto.tipo && dto.tipo !== TipoReserva.NORMAL;
     const tipo = dto.tipo ?? TipoReserva.NORMAL;
-    const precioTotalQ = esBloqueo ? 0 : this.pricingService.calcular(dto.formaPago, cancha);
+    const precioTotalQ = esBloqueo ? 0 : Number(this.pricingService.calcular(dto.formaPago, cancha)) * cantidadBloques;
 
     const estadoInicial = esBloqueo
       ? EstadoReserva.CONFIRMADA

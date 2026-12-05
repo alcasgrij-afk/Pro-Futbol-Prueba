@@ -83,12 +83,13 @@ function minutosAhora(): number {
 // forma mas simple de evitar que se elija un minuto fuera de la grilla.
 // Si fecha es hoy, se descartan los horarios que ya pasaron (no se puede
 // cobrar/reprogramar en sede para una hora que ya quedo atras).
-function generarSlots(cancha: CanchaConHorario | undefined, fecha?: string): string[] {
+function generarSlots(cancha: CanchaConHorario | undefined, fecha?: string, cantidadBloques = 1): string[] {
   if (!cancha) return [];
   const { aperturaMin, cierreMin } = resolverHorario(cancha, fecha ?? hoyISO());
   const limiteMin = fecha === hoyISO() ? minutosAhora() : -1;
+  const duracionTotalMin = cancha.duracionBloqueMin * cantidadBloques;
   const slots: string[] = [];
-  for (let m = aperturaMin; m + cancha.duracionBloqueMin <= cierreMin; m += ROW_MIN) {
+  for (let m = aperturaMin; m + duracionTotalMin <= cierreMin; m += ROW_MIN) {
     if (m < limiteMin) continue;
     slots.push(minutosAHora(m));
   }
@@ -560,6 +561,7 @@ function CobrarSedeModal({
   const [aplicarGratis, setAplicarGratis] = useState(false);
   const [esAbono, setEsAbono] = useState(false);
   const [abono, setAbono] = useState('');
+  const [cantidadBloques, setCantidadBloques] = useState(1);
 
   // Cliente Valorado (VIP): al completar el telefono (8 digitos) se consulta
   // si le toca la reserva gratis del ciclo (cada 6ta). Numero nuevo/sin VIP
@@ -585,18 +587,29 @@ function CobrarSedeModal({
     };
   }, [form.clienteTelefono]);
 
-  const slots = useMemo(() => generarSlots(canchas.find((c) => c.id === form.canchaId), fecha), [canchas, form.canchaId, fecha]);
+  const canchaActual = canchas.find((c) => c.id === form.canchaId);
+  const slots = useMemo(
+    () => generarSlots(canchaActual, fecha, cantidadBloques),
+    [canchaActual, fecha, cantidadBloques],
+  );
 
-  // Precio de referencia para validar el abono. El precio real lo recalcula el
-  // backend al crear la reserva (y rechaza un abono mayor), esto es solo para
-  // no dejar que el personal escriba un monto imposible.
-  const precioSedeQ = canchas.find((c) => c.id === form.canchaId)?.precioSedeQ ?? 0;
+  // Precio de referencia para validar el abono (ya multiplicado por la
+  // cantidad de bloques). El precio real lo recalcula el backend al crear la
+  // reserva (y rechaza un abono mayor), esto es solo para no dejar que el
+  // personal escriba un monto imposible.
+  const precioSedeQ = (canchaActual?.precioSedeQ ?? 0) * cantidadBloques;
   const abonoNumero = Number(abono);
   const abonoValido = !esAbono || (abonoNumero > 0 && abonoNumero <= precioSedeQ);
 
   function cambiarCancha(id: string) {
-    const nuevosSlots = generarSlots(canchas.find((c) => c.id === id), fecha);
+    const nuevosSlots = generarSlots(canchas.find((c) => c.id === id), fecha, cantidadBloques);
     setForm((f) => ({ ...f, canchaId: id, horaInicio: nuevosSlots.includes(f.horaInicio) ? f.horaInicio : (nuevosSlots[0] ?? f.horaInicio) }));
+  }
+
+  function cambiarCantidadBloques(n: number) {
+    const nuevosSlots = generarSlots(canchaActual, fecha, n);
+    setCantidadBloques(n);
+    setForm((f) => ({ ...f, horaInicio: nuevosSlots.includes(f.horaInicio) ? f.horaInicio : (nuevosSlots[0] ?? f.horaInicio) }));
   }
 
   async function cobrar() {
@@ -621,6 +634,9 @@ function CobrarSedeModal({
         clienteTelefono: form.clienteTelefono.trim(),
         fecha,
         horaInicio: form.horaInicio,
+        ...(cantidadBloques > 1 && canchaActual
+          ? { horaFin: minutosAHora(horaAMinutos(form.horaInicio) + canchaActual.duracionBloqueMin * cantidadBloques) }
+          : {}),
         metodoPago: form.metodoPago,
         ...(form.metodoPago !== GatewayPago.EFECTIVO && form.codigoAutorizacion ? { codigoAutorizacion: form.codigoAutorizacion } : {}),
         ...(aplicarGratis ? { gratis: true } : {}),
@@ -665,6 +681,22 @@ function CobrarSedeModal({
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
+        </label>
+
+        <label className="block text-xs font-medium text-gray-600">
+          Duración
+          <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
+            {[1, 2, 3].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => cambiarCantidadBloques(n)}
+                className={`flex-1 min-h-9 text-xs font-semibold rounded ${cantidadBloques === n ? 'bg-navy text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                {n}h
+              </button>
+            ))}
+          </div>
         </label>
 
         <label className="block text-xs font-medium text-gray-600">

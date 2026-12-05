@@ -57,4 +57,22 @@ describe('UniformesService', () => {
     prisma.pedidoUniforme.findUnique.mockResolvedValue(null);
     await expect(service.marcarEntregado('nope')).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('marcarFaltaStock() marca/desmarca el pedido como sin stock en MR', async () => {
+    prisma.pedidoUniforme.findUnique.mockResolvedValue({ id: 'p1' });
+    prisma.pedidoUniforme.update.mockResolvedValue({ id: 'p1', faltaStock: true });
+    const r = await service.marcarFaltaStock('p1', true);
+    expect(r.faltaStock).toBe(true);
+    expect(prisma.pedidoUniforme.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { faltaStock: true } });
+  });
+
+  it('marcarRecibido() limpia faltaStock al llegar el pedido', async () => {
+    prisma.pedidoUniforme.findUnique.mockResolvedValue({ id: 'p1', faltaStock: true });
+    prisma.pedidoUniforme.update.mockResolvedValue({ id: 'p1', recibidoDeMR: true, faltaStock: false });
+    await service.marcarRecibido('p1');
+    expect(prisma.pedidoUniforme.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: { recibidoDeMR: true, fechaRecibido: expect.any(Date), faltaStock: false },
+    });
+  });
 });

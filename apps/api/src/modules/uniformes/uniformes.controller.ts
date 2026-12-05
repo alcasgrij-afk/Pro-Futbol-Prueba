@@ -4,6 +4,7 @@ import { RolUsuario } from '@profutbol/shared-types';
 import type { Response } from 'express';
 import { UniformesService } from './uniformes.service';
 import { CrearPedidoUniformeDto } from './dto/crear-pedido-uniforme.dto';
+import { MarcarFaltaStockDto } from './dto/marcar-falta-stock.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ExcelExportService } from '../reportes/exportacion/excel-export.service';
 
@@ -38,6 +39,11 @@ export class UniformesController {
   @Patch(':id/entregado')
   marcarEntregado(@Param('id') id: string) {
     return this.uniformesService.marcarEntregado(id);
+  }
+
+  @Patch(':id/falta-stock')
+  marcarFaltaStock(@Param('id') id: string, @Body() dto: MarcarFaltaStockDto) {
+    return this.uniformesService.marcarFaltaStock(id, dto.faltaStock);
   }
 
   @Get('reporte/recibidos')

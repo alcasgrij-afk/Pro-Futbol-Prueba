@@ -513,6 +513,7 @@ export interface PedidoUniformeDTO {
   tallaBalon?: TallaBalon | null;
   recibidoDeMR: boolean;
   fechaRecibido?: string | null;
+  faltaStock: boolean;
   entregadoPadre: boolean;
   fechaEntregado?: string | null;
   creadoEn: string;
@@ -536,6 +537,8 @@ export interface CobrarSedeInput {
   clienteNombre: string;
   fecha: string;
   horaInicio: string;
+  /** Varios bloques consecutivos (2-3 horas de una vez). Omitido = un solo bloque. */
+  horaFin?: string;
   metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
   codigoAutorizacion?: string;
   /** Caja aplica el beneficio de Cliente Valorado: cobra Q0 (6ta reserva gratis). */

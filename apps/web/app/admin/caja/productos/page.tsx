@@ -306,7 +306,7 @@ export default function ProductosPage() {
                   <div className="space-y-1.5 mb-3">
                     {(productos ?? []).map((p) => (
                       <div key={p.id} className="flex items-center justify-between gap-3 text-sm py-1 border-b border-gray-100 last:border-b-0">
-                        <span className={`min-w-0 truncate ${!p.activo ? 'text-gray-400 line-through' : ''}`}>
+                        <span className={`min-w-0 ${!p.activo ? 'text-gray-400 line-through' : ''}`}>
                           {p.nombre} <span className="text-xs text-gray-500">({ETIQUETA_CATEGORIA[p.categoria]})</span>
                         </span>
                         <div className="flex items-center gap-2 shrink-0">
@@ -406,7 +406,7 @@ export default function ProductosPage() {
                 {lineasCarrito.map((l) => (
                   <div key={l.producto.id} className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{l.producto.nombre}</p>
+                      <p className="text-sm font-medium">{l.producto.nombre}</p>
                       <p className="text-xs text-gray-500">Q{l.producto.precioQ.toLocaleString('es-GT', { minimumFractionDigits: 2 })} c/u</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

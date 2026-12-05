@@ -1,6 +1,6 @@
 import { ConflictException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EstadoReserva, FormaPago } from '@prisma/client';
+import { EstadoReserva, FormaPago, TipoReserva } from '@prisma/client';
 import { ReservasService } from './reservas.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
@@ -15,6 +15,7 @@ describe('ReservasService', () => {
   let clientes: any;
   let canchas: any;
   let queue: any;
+  let txCreate: jest.Mock;
 
   const canchaMock = {
     id: 'cancha-1',
@@ -46,16 +47,17 @@ describe('ReservasService', () => {
   };
 
   beforeEach(() => {
+    txCreate = jest.fn().mockResolvedValue({
+      id: 'reserva-1',
+      estado: EstadoReserva.PENDIENTE_PAGO,
+      ...dtoBase,
+    });
     prisma = {
       $transaction: jest.fn(async (cb) =>
         cb({
           reserva: {
             findFirst: jest.fn().mockResolvedValue(null),
-            create: jest.fn().mockResolvedValue({
-              id: 'reserva-1',
-              estado: EstadoReserva.PENDIENTE_PAGO,
-              ...dtoBase,
-            }),
+            create: txCreate,
           },
         }),
       ),
@@ -153,6 +155,30 @@ describe('ReservasService', () => {
         expect.any(Object),
         expect.objectContaining({ delay: 30 * 60_000 }),
       );
+    });
+
+    it('reserva NORMAL con horaFin multi-bloque cobra cantidadBloques * precio de un bloque', async () => {
+      // duracionBloqueMin=60, 18:00 a 20:00 = 2 bloques, precioAnticipadoQ=250 -> 500.
+      await service.crearReserva({ ...dtoBase, horaFin: '20:00' } as any);
+      expect(txCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ horaFinMin: 20 * 60, precioTotalQ: expect.anything() }) }),
+      );
+      const precioTotalQ = txCreate.mock.calls[0][0].data.precioTotalQ;
+      expect(Number(precioTotalQ)).toBe(500);
+    });
+
+    it('reserva NORMAL rechaza un horaFin que no cae en multiplo exacto del bloque', async () => {
+      await expect(
+        service.crearReserva({ ...dtoBase, horaFin: '19:30' } as any),
+      ).rejects.toThrow(BadRequestException);
+      expect(redis.adquirirLock).not.toHaveBeenCalled();
+    });
+
+    it('reserva ESPECIAL con horaFin libre no se multiplica (precio 0, bloqueo de staff)', async () => {
+      await service.crearReserva({ ...dtoBase, tipo: TipoReserva.ESPECIAL, horaFin: '19:45' } as any);
+      const precioTotalQ = txCreate.mock.calls[0][0].data.precioTotalQ;
+      expect(Number(precioTotalQ)).toBe(0);
+      expect(txCreate.mock.calls[0][0].data.horaFinMin).toBe(19 * 60 + 45);
     });
   });
 

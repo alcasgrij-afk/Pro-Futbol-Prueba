@@ -36,7 +36,10 @@ export class CrearReservaDto {
   @IsEnum(TipoReserva)
   tipo?: TipoReserva;
 
-  // Fin explicito del bloque (multi-hora), solo para tipo ESPECIAL/ACADEMIA.
+  // Fin explicito del bloque (multi-hora). Para ESPECIAL/ACADEMIA se honra tal
+  // cual (bloqueos de staff, precio 0). Para NORMAL debe caer en un multiplo
+  // exacto del bloque de la cancha (ReservasService.crearReserva valida esto y
+  // recalcula el precio como cantidadBloques * precio-de-un-bloque).
   @ApiProperty({ example: '20:00', required: false })
   @IsOptional()
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'horaFin debe tener formato HH:mm.' })

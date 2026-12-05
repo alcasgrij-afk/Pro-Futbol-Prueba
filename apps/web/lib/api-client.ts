@@ -266,6 +266,9 @@ export const api = {
 
   marcarUniformeEntregado: (id: string) => request<PedidoUniformeDTO>(`/uniformes/${id}/entregado`, { method: 'PATCH' }),
 
+  marcarUniformeFaltaStock: (id: string, faltaStock: boolean) =>
+    request<PedidoUniformeDTO>(`/uniformes/${id}/falta-stock`, { method: 'PATCH', body: JSON.stringify({ faltaStock }) }),
+
   reporteUniformesRecibidos: () => request<PedidoUniformeDTO[]>('/uniformes/reporte/recibidos'),
 
   reporteUniformesEntregados: () => request<PedidoUniformeDTO[]>('/uniformes/reporte/entregados'),

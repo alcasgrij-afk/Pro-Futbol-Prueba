@@ -82,6 +82,18 @@ export default function NuevoCobroModal({
       .catch(() => setConceptos([]));
   }, []);
 
+  // Esc retrocede un paso (igual que "Cambiar concepto") en vez de cerrar de
+  // una vez; en el primer paso (sin concepto elegido todavia) si cierra.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || cobrando) return;
+      if (concepto) setConcepto(null);
+      else onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [concepto, cobrando, onClose]);
+
   // El selector de alumno solo existe cuando el concepto es academia; al
   // cambiar de concepto se limpia todo para que nunca quede una seleccion
   // "pegada" del concepto anterior.

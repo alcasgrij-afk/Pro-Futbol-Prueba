@@ -116,6 +116,15 @@ export default function UniformesPage() {
     }
   }
 
+  async function marcarFaltaStock(id: string, faltaStock: boolean) {
+    try {
+      await api.marcarUniformeFaltaStock(id, faltaStock);
+      await cargar();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el estado de stock.');
+    }
+  }
+
   async function exportarMr() {
     setExportando(true);
     try {
@@ -234,6 +243,7 @@ export default function UniformesPage() {
               <th>Guante</th>
               <th>Balon</th>
               <th>Contacto</th>
+              {tab === 'pendientes' && <th className="print:hidden">Sin stock MR</th>}
               <th className="print:hidden">Accion</th>
             </tr>
           </thead>
@@ -247,6 +257,18 @@ export default function UniformesPage() {
                 <td>{p.tallaGuante ?? '-'}</td>
                 <td>{p.tallaBalon ?? '-'}</td>
                 <td>{p.cliente?.telefono ?? p.telefonoContacto ?? '-'}</td>
+                {tab === 'pendientes' && (
+                  <td className="print:hidden">
+                    <label className="flex items-center gap-1.5 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={p.faltaStock}
+                        onChange={(e) => marcarFaltaStock(p.id, e.target.checked)}
+                      />
+                      Sin stock
+                    </label>
+                  </td>
+                )}
                 <td className="print:hidden">
                   {tab === 'pendientes' && (
                     <button onClick={() => marcarRecibido(p.id)} className="text-navy underline text-xs">
@@ -263,7 +285,7 @@ export default function UniformesPage() {
             ))}
             {pedidos.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-4 text-center text-gray-500">
+                <td colSpan={tab === 'pendientes' ? 9 : 8} className="py-4 text-center text-gray-500">
                   Sin pedidos en esta vista.
                 </td>
               </tr>

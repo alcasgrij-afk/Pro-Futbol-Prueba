@@ -528,6 +528,7 @@ model PedidoUniforme {
   tallaBalon       TallaBalon?
   recibidoDeMR     Boolean      @default(false)
   fechaRecibido    DateTime?
+  faltaStock       Boolean      @default(false)
   entregadoPadre   Boolean      @default(false)
   fechaEntregado   DateTime?
   creadoEn         DateTime     @default(now())

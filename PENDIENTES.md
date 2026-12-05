@@ -9,6 +9,44 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-05, checklist de requerimientos del cliente)
+
+El usuario pegó una lista de requerimientos del cliente (store/uniformes,
+pagos, inventario, reservas). Se verificó cada punto contra el código real
+(no contra este archivo, que tenía partes desactualizadas) antes de tocar
+nada. La mayoría ya estaba resuelta (tallas de guante/balón, transferencia,
+reembolsos, inventario, código de concepto, nombre+teléfono obligatorios —
+ver sesión anterior). Cuatro puntos estaban genuinamente sin hacer:
+
+- **Uniformes: "pendiente por falta de stock"** — `PedidoUniforme.faltaStock`
+  (migración `20261204190000_pedido_uniforme_falta_stock`), endpoint
+  `PATCH /uniformes/:id/falta-stock`, checkbox en la pestaña "Pendientes de
+  MR" de `/admin/uniformes`. Se limpia solo al marcar recibido.
+- **Nombre de producto truncado** — resultó ser un bug de truncado (no una
+  descripción faltante, confirmado con el usuario): quitado `truncate` del
+  catálogo y del carrito en `admin/caja/productos/page.tsx` (el nombre
+  completo ahora envuelve en vez de cortarse).
+- **Esc retrocede un paso** — `NuevoCobroModal.tsx` no tenía ningún manejo de
+  Escape; ahora Esc vuelve de "detalle" a "elegir concepto" (igual que el
+  botón "Cambiar concepto"), y cierra el modal si ya está en el primer paso.
+  Alcance acotado a este modal (el único flujo multi-paso real identificado);
+  `ConfirmarModal` ya tenía Escape desde antes.
+- **Reservas de 2-3 horas de una vez** — `ReservasService.crearReserva`
+  bloqueaba `horaFin` multi-bloque para reservas `NORMAL` a propósito (ver
+  comentario viejo). Ahora lo acepta si cae en un múltiplo exacto del bloque
+  de la cancha, cobrando `cantidadBloques * precio-de-un-bloque` (nunca un
+  monto que mande el cliente) — aplica a ambos `formaPago`
+  (`ANTICIPADO_EN_LINEA`/`EN_SEDE`), porque ambos pasan por el mismo método.
+  UI: selector "1h/2h/3h" en el modal de "Cobrar en sede" de `/admin/caja`
+  (camino walk-in). **Sin hacer todavía:** el flujo público `/reservar`
+  (chatbot) no expone esto — su máquina de estados solo maneja un
+  `horaInicio` por sesión; agregar un paso de "¿cuántas horas?" ahí es una
+  feature separada y más grande (nuevo estado del bot, validar que los
+  bloques siguientes también estén libres, nuevos mensajes), no se hizo en
+  esta sesión para no arriesgar la FSM de chat sin revisión dedicada.
+- Verificado: **218/218 tests** (+5 nuevos: `faltaStock`, pricing/validación
+  multi-bloque), build limpio (API+web, 29/29 rutas), lint limpio.
+
 ## Triaje de PRs de Dependabot (2026-10-28)
 
 Tres PRs nuevos de Dependabot — ninguno llegó a `main`, es triaje de PRs
@@ -1073,5 +1111,6 @@ verificación en browser.
 | TRANSFERENCIA + Reembolsos (ventas/reservas) | Nuevo método de pago, modelo `Reembolso` polimórfico, lista "Ventas de hoy" con anular/reembolsar, cierre de caja netea reembolsos | ✅ resuelto (2026-12-03, commit `8141365`, spec `3579f80`) — ⚠️ migración `20261203120000_pagos_devoluciones` sin aplicar contra DB real; ⚠️ alerta Dependabot del push sin verificar (`gh` no instalado en esta máquina); ver sección nueva "Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)" |
 | Inventario + códigos de cargo (sub-proyecto 3) | Stock real en `Producto` (bloquea/restaura en venta/anulación), `ItemEquipo` para gear no vendible, log polimórfico `MovimientoInventario` (mismo patrón que `Pago`/`Reembolso`), campo `codigo` en `ConceptoPago`, página nueva `/admin/inventario` | ✅ resuelto (2026-12-04, commit `2bf161a`, spec `70348f9`, plan `ed238d8`) — verificado en esta sesión (tras el `/clear` que dejó esto sin reconciliar): 213/213 tests, build limpio (API+web, 29/29 rutas), lint limpio; ⚠️ migración `20261204120000_inventario_codigos_cargo` sin aplicar contra DB real (sin Docker en este sandbox); ver sección nueva "Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)" |
 | Reservas UX fixes (sub-proyecto 4) | Se evaluó `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance | Cerrado sin trabajo (2026-12-04): todo lo que esa auditoría listaba sobre reservas (público `/reservar` + admin `(dashboard)/reservas`) ya estaba resuelto por el rediseño del chat y la re-auditoría 2026-09-14 (§11); el único ítem reservas-adyacente abierto (m13) es en realidad un fix de `admin/academia.page.tsx`, fuera de este sub-proyecto; ver sección nueva "Cerrado (2026-12-04): sub-proyecto 4" |
+| Checklist de requerimientos del cliente (uniformes sin stock, nombre de producto truncado, Esc retrocede paso, reservas multi-hora) | `PedidoUniforme.faltaStock`; quitado `truncate` en catálogo/carrito de `admin/caja/productos`; Escape en `NuevoCobroModal` retrocede un paso; `ReservasService.crearReserva` acepta `horaFin` multi-bloque para `NORMAL` (ambos `formaPago`), cobrando `cantidadBloques * precio` | ✅ resuelto (2026-12-05): 218/218 tests (+5), build+lint limpios; ⚠️ migración `20261204190000_pedido_uniforme_falta_stock` sin aplicar contra DB real; ❌ pendiente: el flujo público `/reservar` (chatbot) no expone selección multi-hora todavía — requiere nuevo estado en la FSM de chat, feature separada; ver sección nueva "Resuelto (2026-12-05, checklist de requerimientos del cliente)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).

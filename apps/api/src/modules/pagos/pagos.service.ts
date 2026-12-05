@@ -386,6 +386,7 @@ export class PagosService {
     clienteNombre: string;
     fecha: string;
     horaInicio: string;
+    horaFin?: string;
     metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA | GatewayPago.TRANSFERENCIA;
     codigoAutorizacion?: string;
     gratis?: boolean;

@@ -30,8 +30,13 @@ export class UniformesService {
     await this.obtenerOFallar(id);
     return this.prisma.pedidoUniforme.update({
       where: { id },
-      data: { recibidoDeMR: true, fechaRecibido: new Date() },
+      data: { recibidoDeMR: true, fechaRecibido: new Date(), faltaStock: false },
     });
+  }
+
+  async marcarFaltaStock(id: string, faltaStock: boolean) {
+    await this.obtenerOFallar(id);
+    return this.prisma.pedidoUniforme.update({ where: { id }, data: { faltaStock } });
   }
 
   async marcarEntregado(id: string) {
