@@ -9,6 +9,90 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)
+
+Segunda lista de requerimientos del cliente, sobre Torneos/Reportes/Academia.
+Verificado contra el código real (no contra este archivo) antes de planear;
+la mayoría del módulo de Torneos ya existía (ver secciones de Fase 3/4 más
+abajo) — goles a favor/en contra y mejor arquero (`EstadisticasService`) ya
+estaban resueltos, sin cambios. Lo demás era nuevo:
+
+- **Torneos relámpago (formato corto) con cancelación de inscripción/depósito**
+  — nuevo valor `RELAMPAGO` en `FormatoTorneo`; `Equipo.cancelado`;
+  `EquiposService.cancelarInscripcion` rechaza si el torneo no es relámpago o
+  si ya estaba cancelado, y genera el `Reembolso` automáticamente si ya había
+  un `Pago` EQUIPO completado (mismo patrón que `VentasService.anular`/
+  `PagosService.reembolsarReserva`). Equipos cancelados se excluyen del cupo,
+  del listado público y de la generación de fixture.
+- **Tarifa de arbitraje por torneo, cobrada por cantidad de árbitros** —
+  `Torneo.tarifaArbitroQ`; `PagosService.cobrarManual` calcula
+  `tarifaArbitroQ * cantidadArbitros` en el servidor cuando el cobro de
+  ARBITRO viene con `torneoId` (nunca se confía el monto del cliente — mismo
+  criterio que `cantidadBloques` en reservas).
+- **"Capitán" renombrado a "representante"** en `Equipo`
+  (`representanteNombre`/`representanteTelefono`, ahora obligatorios) —
+  migración `RENAME COLUMN`, DTOs/servicios/UI admin actualizados.
+- **Tarifas fijas de tarjeta amarilla/roja/apelación, editables por admin**
+  — `ConceptoPago.montoQ` (nullable, compat con conceptos de monto libre
+  existentes); si está seteado, el cobro usa ese monto. Sembrados 3
+  conceptos con `codigo` estable (`TARJETA_AMARILLA`/`TARJETA_ROJA`/
+  `APELACION`) para que el lookup no dependa del nombre (el admin puede
+  renombrar sin romper nada, mismo principio que ya documentaba este módulo).
+- **Jugadores: roster por equipo con documentación** — modelo `Jugador`
+  nuevo (DPI, foto del documento depositado, flag `esMenor` +
+  autorización/relevo obligatoria solo si es menor), con `torneoId`
+  denormalizado y `@@unique([torneoId, dpi])` para que el mismo DPI no pueda
+  jugar por dos equipos del **mismo** torneo (sí puede repetirse en otro
+  torneo/temporada).
+- **Reportes de partido (árbitro)** — modelo `ReportePartido` (uno por
+  equipo por partido), todos los campos obligatorios incluida la foto. Las
+  tarjetas disparan un cobro automático vía
+  `PagosService.cobrarConceptoPorCodigo` (monto fijo × cantidad).
+- **Apelaciones** — modelo `Apelacion`; se cobra la tarifa al **presentarla**
+  (no al resolverla), admin aprueba/rechaza después.
+- **Hora de partido + impresión filtrada** — `Partido.horaInicio`; endpoint
+  de impresión filtra por torneo (el ID de la ruta) y por franja horaria.
+- **Subida de fotos/documentos a Vercel Blob** (`@vercel/blob`, paquete
+  nuevo) — endpoint genérico `POST /torneos/uploads` reusado por jugadores y
+  reportes de partido.
+- **Academia: 2 campos nuevos** — `Alumno.tipoSangre` (opcional) y
+  `Alumno.contactoAgregadoWhatsapp` (checkbox manual: no existe gateway de
+  WhatsApp en el proyecto — ver `academia-notificaciones.scanner.ts` — así
+  que esto no se automatiza, solo registra que el staff ya lo hizo a mano).
+- **Hallazgos de seguridad corregidos en la misma sesión** (revisión
+  automatizada post-implementación): `POST /torneos/uploads` y
+  `POST /torneos/equipos/:equipoId/jugadores` estaban marcados `@Public()`
+  — se corrigió a `@Roles(ADMIN, RECEPCION)` (IDOR real: el `equipoId` es
+  visible públicamente vía `GET /torneos/:id/equipos`, así que cualquiera
+  podía registrar jugadores falsos en el equipo de otro). El endpoint de
+  subida ahora valida `contentType` contra un allowlist
+  (`image/jpeg|png|webp`, `application/pdf`), limita a 8MB, y sanitiza el
+  nombre de archivo (evita separadores de ruta en la key de Blob).
+- Commit `3af821b`. **246/246 tests relevantes** (245 pasan + 1 falla
+  preexistente de `auth.service.spec.ts` no relacionada — falla igual en
+  aislamiento sin estos cambios, ver nota abajo). Build y lint limpios en
+  API y web (30/30 rutas, incluye `/admin/torneos/[id]/reportes` nueva).
+- **⚠️ Pendiente antes de producción:**
+  - `BLOB_READ_WRITE_TOKEN` no está configurado en ningún entorno (ver
+    `.env.example`) — sin esto, `POST /torneos/uploads` responde 500 en
+    Render. Generarlo desde el dashboard de Vercel (Storage → Blob) y
+    agregarlo al env group de Render.
+  - La migración `20261205120000_torneos_reportes_academia` no se corrió
+    contra Postgres real en este sandbox (sin Docker) — correr
+    `npx prisma migrate deploy && npx prisma generate` antes/durante el deploy.
+  - Instalar `@vercel/blob` trajo una vulnerabilidad `zod` de severidad alta
+    (vía su propia dependencia `@vercel/oidc`, usada para auth del CLI de
+    Vercel, no para `put()`/subida en sí) — sin fix disponible todavía que
+    no sea un downgrade breaking de `@vercel/blob`. Se corrigió aparte la
+    vulnerabilidad crítica de `cross-spawn` (no relacionada, `npm audit fix`
+    sin breaking changes). Mismo tipo de riesgo aceptado que el de
+    `exceljs`/`glob` ya documentado en este archivo.
+  - **Alcance explícito dejado fuera:** registro de jugadores es
+    staff-entered (ADMIN/RECEPCION), no self-service público — habilitar
+    auto-registro del representante del equipo necesitaría un token firmado
+    de corta duración emitido al inscribir el equipo, no se construyó en
+    esta sesión.
+
 ## Resuelto (2026-12-05, checklist de requerimientos del cliente)
 
 El usuario pegó una lista de requerimientos del cliente (store/uniformes,
@@ -1112,5 +1196,6 @@ verificación en browser.
 | Inventario + códigos de cargo (sub-proyecto 3) | Stock real en `Producto` (bloquea/restaura en venta/anulación), `ItemEquipo` para gear no vendible, log polimórfico `MovimientoInventario` (mismo patrón que `Pago`/`Reembolso`), campo `codigo` en `ConceptoPago`, página nueva `/admin/inventario` | ✅ resuelto (2026-12-04, commit `2bf161a`, spec `70348f9`, plan `ed238d8`) — verificado en esta sesión (tras el `/clear` que dejó esto sin reconciliar): 213/213 tests, build limpio (API+web, 29/29 rutas), lint limpio; ⚠️ migración `20261204120000_inventario_codigos_cargo` sin aplicar contra DB real (sin Docker en este sandbox); ver sección nueva "Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)" |
 | Reservas UX fixes (sub-proyecto 4) | Se evaluó `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance | Cerrado sin trabajo (2026-12-04): todo lo que esa auditoría listaba sobre reservas (público `/reservar` + admin `(dashboard)/reservas`) ya estaba resuelto por el rediseño del chat y la re-auditoría 2026-09-14 (§11); el único ítem reservas-adyacente abierto (m13) es en realidad un fix de `admin/academia.page.tsx`, fuera de este sub-proyecto; ver sección nueva "Cerrado (2026-12-04): sub-proyecto 4" |
 | Checklist de requerimientos del cliente (uniformes sin stock, nombre de producto truncado, Esc retrocede paso, reservas multi-hora) | `PedidoUniforme.faltaStock`; quitado `truncate` en catálogo/carrito de `admin/caja/productos`; Escape en `NuevoCobroModal` retrocede un paso; `ReservasService.crearReserva` acepta `horaFin` multi-bloque para `NORMAL` (ambos `formaPago`), cobrando `cantidadBloques * precio` | ✅ resuelto (2026-12-05): 218/218 tests (+5), build+lint limpios; ⚠️ migración `20261204190000_pedido_uniforme_falta_stock` sin aplicar contra DB real; ❌ pendiente: el flujo público `/reservar` (chatbot) no expone selección multi-hora todavía — requiere nuevo estado en la FSM de chat, feature separada; ver sección nueva "Resuelto (2026-12-05, checklist de requerimientos del cliente)" |
+| Checklist de requerimientos del cliente — Torneos/Reportes/Academia (Fase 8) | Torneo `RELAMPAGO` + cancelación/reembolso de inscripción; `tarifaArbitroQ` por torneo; capitán→representante (obligatorios); `ConceptoPago.montoQ` fijo (tarjetas/apelación); modelos nuevos `Jugador` (DPI único por torneo + documentación), `ReportePartido` (cobra tarjetas automático), `Apelacion` (cobra al presentar); `Partido.horaInicio` + impresión filtrada por torneo/franja; subida a Vercel Blob (`@vercel/blob`); `Alumno.tipoSangre`/`contactoAgregadoWhatsapp` | ✅ resuelto (2026-12-05, commit `3af821b`): 246/246 tests relevantes (245 pasan + 1 falla preexistente no relacionada), build+lint limpios (API+web, 30/30 rutas); fixes de seguridad en la misma sesión (IDOR en registro de jugadores y subida sin auth, ambos corregidos a ADMIN/RECEPCION; allowlist de `contentType` + límite de tamaño + sanitización de nombre de archivo en el upload); ⚠️ `BLOB_READ_WRITE_TOKEN` sin configurar en ningún entorno; ⚠️ migración `20261205120000_torneos_reportes_academia` sin aplicar contra DB real; ⚠️ `@vercel/blob` trajo una vulnerabilidad `zod` alta sin fix disponible (vía `@vercel/oidc`, no afecta la subida en sí); ver sección nueva "Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
