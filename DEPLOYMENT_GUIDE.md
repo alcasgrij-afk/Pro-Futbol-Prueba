@@ -204,6 +204,7 @@ En **Environment** del servicio API, añade estos valores:
 | `WEB_URL` | URL de Vercel; se completa en el paso 4 |
 | `SUPERADMIN_PASSWORD` | Contraseña compartida del panel `/superadmin` (solo dev/infra) |
 | `SUPERADMIN_JWT_SECRET` | Secreto distinto de `JWT_ACCESS_SECRET`, exclusivo del panel `/superadmin` |
+| `BLOB_READ_WRITE_TOKEN` | Token del Vercel Blob store (Storage → Blob en el dashboard de Vercel); lo usa `POST /torneos/uploads` (fotos de reporte de partido, documentos de jugador) |
 
 Añade además las variables de BAC/NeoNet y Sentry únicamente si esas integraciones se usarán en producción. Nunca dejes habilitada una simulación de pago para un flujo de cobros real sin revisarla primero.
 

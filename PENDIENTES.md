@@ -72,14 +72,30 @@ estaban resueltos, sin cambios. Lo demás era nuevo:
   preexistente de `auth.service.spec.ts` no relacionada — falla igual en
   aislamiento sin estos cambios, ver nota abajo). Build y lint limpios en
   API y web (30/30 rutas, incluye `/admin/torneos/[id]/reportes` nueva).
-- **⚠️ Pendiente antes de producción:**
-  - `BLOB_READ_WRITE_TOKEN` no está configurado en ningún entorno (ver
-    `.env.example`) — sin esto, `POST /torneos/uploads` responde 500 en
-    Render. Generarlo desde el dashboard de Vercel (Storage → Blob) y
-    agregarlo al env group de Render.
-  - La migración `20261205120000_torneos_reportes_academia` no se corrió
-    contra Postgres real en este sandbox (sin Docker) — correr
-    `npx prisma migrate deploy && npx prisma generate` antes/durante el deploy.
+- **✅ Resuelto (2026-12-05, mismo día): `BLOB_READ_WRITE_TOKEN` configurado y
+  migraciones confirmadas en producción.**
+  - Blob store `profutbol-blob` creado vía Vercel (región `iad1`, acceso
+    público, conectado al proyecto `profutbol-antigua`); su
+    `BLOB_READ_WRITE_TOKEN` se agregó al env group compartido de Render
+    (`Profutbol-envgroup`, `evg-dalmv2ajnfac73a4lt40`) vía la API de Render
+    (mismo mecanismo que el incidente de "Resuelto (2026-11-30)"), y se
+    disparó un redeploy explícito (`POST /v1/services/.../deploys`) porque
+    actualizar un env group **no** reinicia el servicio solo — el deploy
+    vivo antes del cambio (`844454b`, commit de esta misma sesión) seguía
+    corriendo sin el token nuevo hasta el redeploy manual.
+  - **Las 4 migraciones pendientes están confirmadas en vivo**, no solo
+    desplegadas: `curl https://pro-futbol-prueba.onrender.com/torneos` y
+    `.../torneos/demo-torneo-2` devuelven `tarifaArbitroQ`,
+    `representanteNombre`/`representanteTelefono`/`cancelado` reales — eso
+    prueba que `20261205120000_torneos_reportes_academia` ya corrió. Como
+    Prisma aplica migraciones en orden estricto por timestamp (nunca salta
+    una pendiente para aplicar una posterior), esto confirma que
+    `20261203120000_pagos_devoluciones`, `20261204120000_inventario_codigos_cargo`
+    y `20261204190000_pedido_uniforme_falta_stock` también ya estaban
+    aplicadas de antes — el Pre-Deploy Command de Render
+    (`prisma migrate deploy`) viene corriendo exitosamente en cada deploy
+    automático desde `main` todo este tiempo, sin que nadie lo hubiera
+    verificado en vivo hasta ahora.
   - Instalar `@vercel/blob` trajo una vulnerabilidad `zod` de severidad alta
     (vía su propia dependencia `@vercel/oidc`, usada para auth del CLI de
     Vercel, no para `put()`/subida en sí) — sin fix disponible todavía que
@@ -92,6 +108,13 @@ estaban resueltos, sin cambios. Lo demás era nuevo:
     auto-registro del representante del equipo necesitaría un token firmado
     de corta duración emitido al inscribir el equipo, no se construyó en
     esta sesión.
+- **⚠️ Último paso pendiente, a cargo del usuario:** el deploy con
+  `BLOB_READ_WRITE_TOKEN` ya está `live` en Render (`dep-dca9c197lnhs73aomi70`),
+  pero nadie ha probado todavía `POST /torneos/uploads` con una request
+  autenticada real contra producción — el usuario va a probarlo manualmente.
+  No marcar este punto como cerrado hasta confirmar esa prueba (el token
+  podría estar mal copiado, con espacios, o el store podría tener algún
+  otro problema que una simple verificación de env var no detecta).
 
 ## Resuelto (2026-12-05, checklist de requerimientos del cliente)
 
@@ -206,6 +229,9 @@ decida revisar esas páginas.
   no se corrió contra Postgres real en esta sesión (Docker Desktop no estaba
   disponible) — correr `npx prisma migrate deploy && npx prisma generate` en
   `apps/api` antes/durante el deploy.
+  - **✅ Confirmado en vivo (2026-12-05):** ya está aplicada en producción —
+    ver la nota de verificación en "Resuelto (2026-12-05, checklist cliente:
+    Torneos/Reportes/Academia — Fase 8)" más arriba.
 
 ## Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)
 
@@ -231,6 +257,9 @@ decida revisar esas páginas.
   `npx prisma migrate deploy && npx prisma generate` en `apps/api` contra la
   DB real antes/durante el deploy, o la API revienta en `prisma.reembolso`
   en runtime.
+  - **✅ Confirmado en vivo (2026-12-05):** ya está aplicada en producción —
+    ver la nota de verificación en "Resuelto (2026-12-05, checklist cliente:
+    Torneos/Reportes/Academia — Fase 8)" más arriba.
 - **⚠️ Sin verificar:** GitHub reportó una alerta nueva de Dependabot tras
   este push — no se pudo chequear en esta sesión (`gh` no está instalado ni
   en bash ni en PowerShell en esta máquina). Revisar manualmente en GitHub →
@@ -249,6 +278,16 @@ decida revisar esas páginas.
     un default obsoleto si el modal se reabre, y un campo de monto de
     reembolso vacío cae en silencio al monto completo. Ninguno es un bug de
     corrección, quedan pendientes de pulido.
+    **✅ Resuelto (2026-12-05):** `metodoReembolso` ahora se resetea a
+    EFECTIVO cada vez que se abre el modal de cancelar/reembolsar reserva
+    (`admin/caja/page.tsx` y `(dashboard)/reservas/page.tsx`, mismo patrón en
+    ambos). El campo de monto de `AnularVentaModal`
+    (`admin/caja/productos/page.tsx`) no caía en silencio al monto completo
+    — al vaciarlo mandaba `montoQ: 0` y el backend lo rechazaba con error, no
+    un reembolso silencioso — pero igual se endureció: el botón "Anular" se
+    deshabilita con monto vacío/0/negativo/mayor al total (validación
+    inline, sin esperar el round-trip), y se muestra "Esto es un reembolso
+    completo." cuando el monto escrito iguala el total.
 
 ## Resuelto (2026-12-02, módulo Uniformes)
 
@@ -1192,10 +1231,10 @@ verificación en browser.
 | Hallazgos de critique en dashboard hub admin | Renombra "Reservas"→"Resumen diario"/"Caja" (colisión de nombres entre `/admin/caja` y `/reservas`), 3 stat tiles con estado de error explícito, elimina duplicación de categorías, heading landmark, aviso de sesión requerida/conexión lenta en `/login`, extrae helpers compartidos | ✅ resuelto (2026-12-01, commit `028e92c`) |
 | Staff accounts + UI rol-aware + DateStepper | 4 usuarios de staff (2 admin, 2 recepción) creados en local y producción; sidebar oculta "Reportes"/VIP para no-ADMIN (backend ya restringía, esto es solo UI); `DateStepper` con aceleración por press-and-hold en Resumen Diario y Caja | ✅ resuelto (2026-12-02, commit `b1d666e`) |
 | Módulo Uniformes | Pedidos de camiseta (talla/número/nombre/espalda) + guante/balón opcional, dos etapas de entrega (MR→padre), orden de compra Excel para MR, 2 reportes imprimibles | ✅ resuelto (2026-12-02, commit `0488771`, spec `d1db56b`), ver sección nueva "Resuelto (2026-12-02, módulo Uniformes)" |
-| TRANSFERENCIA + Reembolsos (ventas/reservas) | Nuevo método de pago, modelo `Reembolso` polimórfico, lista "Ventas de hoy" con anular/reembolsar, cierre de caja netea reembolsos | ✅ resuelto (2026-12-03, commit `8141365`, spec `3579f80`) — ⚠️ migración `20261203120000_pagos_devoluciones` sin aplicar contra DB real; ⚠️ alerta Dependabot del push sin verificar (`gh` no instalado en esta máquina); ver sección nueva "Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)" |
-| Inventario + códigos de cargo (sub-proyecto 3) | Stock real en `Producto` (bloquea/restaura en venta/anulación), `ItemEquipo` para gear no vendible, log polimórfico `MovimientoInventario` (mismo patrón que `Pago`/`Reembolso`), campo `codigo` en `ConceptoPago`, página nueva `/admin/inventario` | ✅ resuelto (2026-12-04, commit `2bf161a`, spec `70348f9`, plan `ed238d8`) — verificado en esta sesión (tras el `/clear` que dejó esto sin reconciliar): 213/213 tests, build limpio (API+web, 29/29 rutas), lint limpio; ⚠️ migración `20261204120000_inventario_codigos_cargo` sin aplicar contra DB real (sin Docker en este sandbox); ver sección nueva "Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)" |
+| TRANSFERENCIA + Reembolsos (ventas/reservas) | Nuevo método de pago, modelo `Reembolso` polimórfico, lista "Ventas de hoy" con anular/reembolsar, cierre de caja netea reembolsos | ✅ resuelto (2026-12-03, commit `8141365`, spec `3579f80`) — ✅ migración `20261203120000_pagos_devoluciones` confirmada aplicada en producción (2026-12-05); ⚠️ alerta Dependabot del push sin verificar (`gh` no instalado en esta máquina); nits de UX de reembolso (default obsoleto, validación de monto) resueltos 2026-12-05; ver sección nueva "Resuelto (2026-12-03, pagos: transferencia bancaria y devoluciones)" |
+| Inventario + códigos de cargo (sub-proyecto 3) | Stock real en `Producto` (bloquea/restaura en venta/anulación), `ItemEquipo` para gear no vendible, log polimórfico `MovimientoInventario` (mismo patrón que `Pago`/`Reembolso`), campo `codigo` en `ConceptoPago`, página nueva `/admin/inventario` | ✅ resuelto (2026-12-04, commit `2bf161a`, spec `70348f9`, plan `ed238d8`) — verificado en esta sesión (tras el `/clear` que dejó esto sin reconciliar): 213/213 tests, build limpio (API+web, 29/29 rutas), lint limpio; ✅ migración `20261204120000_inventario_codigos_cargo` confirmada aplicada en producción (2026-12-05); ver sección nueva "Resuelto (2026-12-04, Inventario + códigos de cargo, sub-proyecto 3)" |
 | Reservas UX fixes (sub-proyecto 4) | Se evaluó `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance | Cerrado sin trabajo (2026-12-04): todo lo que esa auditoría listaba sobre reservas (público `/reservar` + admin `(dashboard)/reservas`) ya estaba resuelto por el rediseño del chat y la re-auditoría 2026-09-14 (§11); el único ítem reservas-adyacente abierto (m13) es en realidad un fix de `admin/academia.page.tsx`, fuera de este sub-proyecto; ver sección nueva "Cerrado (2026-12-04): sub-proyecto 4" |
-| Checklist de requerimientos del cliente (uniformes sin stock, nombre de producto truncado, Esc retrocede paso, reservas multi-hora) | `PedidoUniforme.faltaStock`; quitado `truncate` en catálogo/carrito de `admin/caja/productos`; Escape en `NuevoCobroModal` retrocede un paso; `ReservasService.crearReserva` acepta `horaFin` multi-bloque para `NORMAL` (ambos `formaPago`), cobrando `cantidadBloques * precio` | ✅ resuelto (2026-12-05): 218/218 tests (+5), build+lint limpios; ⚠️ migración `20261204190000_pedido_uniforme_falta_stock` sin aplicar contra DB real; ❌ pendiente: el flujo público `/reservar` (chatbot) no expone selección multi-hora todavía — requiere nuevo estado en la FSM de chat, feature separada; ver sección nueva "Resuelto (2026-12-05, checklist de requerimientos del cliente)" |
-| Checklist de requerimientos del cliente — Torneos/Reportes/Academia (Fase 8) | Torneo `RELAMPAGO` + cancelación/reembolso de inscripción; `tarifaArbitroQ` por torneo; capitán→representante (obligatorios); `ConceptoPago.montoQ` fijo (tarjetas/apelación); modelos nuevos `Jugador` (DPI único por torneo + documentación), `ReportePartido` (cobra tarjetas automático), `Apelacion` (cobra al presentar); `Partido.horaInicio` + impresión filtrada por torneo/franja; subida a Vercel Blob (`@vercel/blob`); `Alumno.tipoSangre`/`contactoAgregadoWhatsapp` | ✅ resuelto (2026-12-05, commit `3af821b`): 246/246 tests relevantes (245 pasan + 1 falla preexistente no relacionada), build+lint limpios (API+web, 30/30 rutas); fixes de seguridad en la misma sesión (IDOR en registro de jugadores y subida sin auth, ambos corregidos a ADMIN/RECEPCION; allowlist de `contentType` + límite de tamaño + sanitización de nombre de archivo en el upload); ⚠️ `BLOB_READ_WRITE_TOKEN` sin configurar en ningún entorno; ⚠️ migración `20261205120000_torneos_reportes_academia` sin aplicar contra DB real; ⚠️ `@vercel/blob` trajo una vulnerabilidad `zod` alta sin fix disponible (vía `@vercel/oidc`, no afecta la subida en sí); ver sección nueva "Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)" |
+| Checklist de requerimientos del cliente (uniformes sin stock, nombre de producto truncado, Esc retrocede paso, reservas multi-hora) | `PedidoUniforme.faltaStock`; quitado `truncate` en catálogo/carrito de `admin/caja/productos`; Escape en `NuevoCobroModal` retrocede un paso; `ReservasService.crearReserva` acepta `horaFin` multi-bloque para `NORMAL` (ambos `formaPago`), cobrando `cantidadBloques * precio` | ✅ resuelto (2026-12-05): 218/218 tests (+5), build+lint limpios; ✅ migración `20261204190000_pedido_uniforme_falta_stock` confirmada aplicada en producción (2026-12-05); ❌ pendiente: el flujo público `/reservar` (chatbot) no expone selección multi-hora todavía — requiere nuevo estado en la FSM de chat, feature separada; ver sección nueva "Resuelto (2026-12-05, checklist de requerimientos del cliente)" |
+| Checklist de requerimientos del cliente — Torneos/Reportes/Academia (Fase 8) | Torneo `RELAMPAGO` + cancelación/reembolso de inscripción; `tarifaArbitroQ` por torneo; capitán→representante (obligatorios); `ConceptoPago.montoQ` fijo (tarjetas/apelación); modelos nuevos `Jugador` (DPI único por torneo + documentación), `ReportePartido` (cobra tarjetas automático), `Apelacion` (cobra al presentar); `Partido.horaInicio` + impresión filtrada por torneo/franja; subida a Vercel Blob (`@vercel/blob`); `Alumno.tipoSangre`/`contactoAgregadoWhatsapp` | ✅ resuelto (2026-12-05, commit `3af821b`): 246/246 tests relevantes (245 pasan + 1 falla preexistente no relacionada), build+lint limpios (API+web, 30/30 rutas); fixes de seguridad en la misma sesión (IDOR en registro de jugadores y subida sin auth, ambos corregidos a ADMIN/RECEPCION; allowlist de `contentType` + límite de tamaño + sanitización de nombre de archivo en el upload); ✅ `BLOB_READ_WRITE_TOKEN` creado (Vercel Blob store `profutbol-blob`) y configurado en el env group de Render, deploy `live` confirmado (2026-12-05) — ⚠️ prueba end-to-end real de `POST /torneos/uploads` pendiente, a cargo del usuario; ✅ migración `20261205120000_torneos_reportes_academia` confirmada aplicada en producción; ⚠️ `@vercel/blob` trajo una vulnerabilidad `zod` alta sin fix disponible (vía `@vercel/oidc`, no afecta la subida en sí); ver sección nueva "Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).

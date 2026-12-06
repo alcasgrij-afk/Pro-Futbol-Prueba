@@ -118,6 +118,12 @@ export default function CajaPage() {
   const [recibo, setRecibo] = useState<PagoDetalle | null>(null);
   const [reciboNota, setReciboNota] = useState<string | undefined>(undefined);
 
+  // Evita que el metodo de reembolso quede "pegado" en Tarjeta si se eligio
+  // para una reserva anterior y el modal se reabre para otra.
+  useEffect(() => {
+    if (eliminarModal) setMetodoReembolso(GatewayPago.EFECTIVO);
+  }, [eliminarModal]);
+
   useEffect(() => {
     fetch('/api/canchas')
       .then((r) => r.json())

@@ -60,6 +60,12 @@ export default function ReservasPage() {
   const [accionCargando, setAccionCargando] = useState(false);
   const [metodoReembolso, setMetodoReembolso] = useState<GatewayPago.EFECTIVO | GatewayPago.TARJETA>(GatewayPago.EFECTIVO);
 
+  // Evita que el metodo de reembolso quede "pegado" en Tarjeta si se eligio
+  // para una reserva anterior y el modal se reabre para otra.
+  useEffect(() => {
+    if (modal) setMetodoReembolso(GatewayPago.EFECTIVO);
+  }, [modal]);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(null);

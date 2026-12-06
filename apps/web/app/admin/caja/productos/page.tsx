@@ -641,11 +641,15 @@ function AnularVentaModal({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const montoNumero = Number(monto);
+  const montoValido = monto.trim() !== '' && montoNumero > 0 && montoNumero <= venta.montoTotalQ;
+  const esReembolsoCompleto = montoValido && montoNumero === venta.montoTotalQ;
+
   async function anular() {
+    if (!montoValido) return;
     setCargando(true);
     setError(null);
     try {
-      const montoNumero = Number(monto);
       await api.anularVenta(venta.id, {
         metodoPago,
         ...(montoNumero !== venta.montoTotalQ ? { montoQ: montoNumero } : {}),
@@ -679,6 +683,7 @@ function AnularVentaModal({
             onChange={(e) => setMonto(e.target.value)}
             className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
           />
+          {esReembolsoCompleto && <span className="block mt-1 text-xs text-gray-500">Esto es un reembolso completo.</span>}
         </label>
 
         <label className="block text-xs font-medium text-gray-600">
@@ -714,7 +719,7 @@ function AnularVentaModal({
           <button onClick={onClose} disabled={cargando} className="min-h-11 px-3 text-sm font-medium text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50">
             Cancelar
           </button>
-          <button onClick={anular} disabled={cargando} className="min-h-11 px-4 text-sm font-semibold text-white bg-red rounded-md disabled:opacity-50">
+          <button onClick={anular} disabled={cargando || !montoValido} className="min-h-11 px-4 text-sm font-semibold text-white bg-red rounded-md disabled:opacity-50">
             {cargando ? 'Anulando...' : 'Anular y reembolsar'}
           </button>
         </div>
