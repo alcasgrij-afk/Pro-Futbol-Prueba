@@ -687,7 +687,7 @@ export default function ReservarPage() {
               // como el unico elemento con iconografia distinta.
               { icon: <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />, t: 'Atención en línea', d: 'Rápida y segura' },
               { icon: <><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z" /><path d="m9 12 2 2 4-4" /></>, t: 'Tu reserva, garantizada', d: 'Sin complicaciones' },
-              { icon: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>, t: 'Horarios disponibles', d: 'Lun–Sáb · 2:00 p.m.–10:00 p.m.' },
+              { icon: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>, t: 'Horarios disponibles', d: 'Lun–Vie 5am–11pm · Sáb–Dom 8am–1pm y 4pm–10pm' },
               { icon: <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />, t: 'Te esperamos', d: 'C. de Chajón 4, Antigua Guatemala' },
             ].map((r) => (
               <div key={r.t} className="px-4 py-3.5 flex gap-3 border-b border-[#edf4fa]">

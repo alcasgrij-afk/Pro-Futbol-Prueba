@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EstadoReserva, TipoReserva } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { calcularBloquesDisponibilidad, resolverHorario, RangoOcupado } from './disponibilidad.util';
+import { aplicarVentanaPublicaFinde, calcularBloquesDisponibilidad, resolverHorario, RangoOcupado } from './disponibilidad.util';
 
 // Estados que efectivamente "ocupan" el horario a efectos de disponibilidad.
 const ESTADOS_ACTIVOS: EstadoReserva[] = [
@@ -41,7 +41,7 @@ export class CanchasService {
       reservasDelDia.map(this.aRangoOcupado),
     );
 
-    return { canchaId, fecha, bloques: this.filtrarBloquesPasados(bloques, fecha) };
+    return { canchaId, fecha, bloques: aplicarVentanaPublicaFinde(this.filtrarBloquesPasados(bloques, fecha), fecha) };
   }
 
   /**
@@ -74,7 +74,7 @@ export class CanchasService {
         { ...resolverHorario(cancha, fecha), duracionBloqueMin: cancha.duracionBloqueMin },
         reservasPorCancha.get(cancha.id) ?? [],
       );
-      return { canchaId: cancha.id, fecha, bloques: this.filtrarBloquesPasados(bloques, fecha) };
+      return { canchaId: cancha.id, fecha, bloques: aplicarVentanaPublicaFinde(this.filtrarBloquesPasados(bloques, fecha), fecha) };
     });
   }
 

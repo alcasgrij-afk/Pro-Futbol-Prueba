@@ -177,6 +177,7 @@ export interface BloqueHorario {
   horaFin: string; // "19:00"
   disponible: boolean;
   categoriaAcademia?: string; // ej. "Academia U-7"; solo si el bloqueo es tipo ACADEMIA
+  contactoWhatsapp?: boolean; // finde 1pm-4pm: no reservable online, redirige a WhatsApp
 }
 
 export interface DisponibilidadResponse {

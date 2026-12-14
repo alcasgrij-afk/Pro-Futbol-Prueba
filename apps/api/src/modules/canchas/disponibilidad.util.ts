@@ -1,5 +1,16 @@
 import { BloqueHorario } from '@profutbol/shared-types';
 
+// ponytail: ventana publica de finde hardcodeada (Cancha solo modela una
+// ventana apertura-cierre por dia, no dos) — si se vuelve a pedir otro ajuste
+// de horario publico, mover esto a columnas propias en Cancha en vez de
+// seguir hardcodeando constantes aca.
+const VENTANA_PUBLICA_FINDE = {
+  aperturaMin: 8 * 60, // 08:00
+  cierreMin: 22 * 60, // 22:00
+  bloqueadoInicioMin: 13 * 60, // 13:00
+  bloqueadoFinMin: 16 * 60, // 16:00
+};
+
 export interface RangoOcupado {
   horaInicioMin: number;
   horaFinMin: number;
@@ -95,6 +106,33 @@ export function minutosAHora(minutos: number): string {
     .padStart(2, '0');
   const m = (minutos % 60).toString().padStart(2, '0');
   return `${h}:${m}`;
+}
+
+/**
+ * Solo para el canal publico (bot/sitio web, ver CanchasController): el
+ * horario real de operacion de la cancha (admin/caja) sigue siendo continuo
+ * (05:00-23:00), pero el canal publico de finde solo acepta reservas online
+ * 08:00-13:00 y 16:00-22:00 -- 13:00-16:00 queda fuera (atencion por
+ * WhatsApp) y el resto del dia (antes de 8am, despues de 10pm) no se ofrece
+ * para autoreserva. Entre semana no aplica ningun recorte.
+ */
+export function aplicarVentanaPublicaFinde(bloques: BloqueHorario[], fecha: string): BloqueHorario[] {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const diaSemana = new Date(anio, mes - 1, dia).getDay(); // 0=domingo, 6=sabado
+  if (diaSemana !== 0 && diaSemana !== 6) return bloques;
+
+  const { aperturaMin, cierreMin, bloqueadoInicioMin, bloqueadoFinMin } = VENTANA_PUBLICA_FINDE;
+
+  return bloques
+    .filter((b) => horaAMinutos(b.horaInicio) >= aperturaMin && horaAMinutos(b.horaFin) <= cierreMin)
+    .map((b) => {
+      const inicio = horaAMinutos(b.horaInicio);
+      const fin = horaAMinutos(b.horaFin);
+      if (inicio < bloqueadoFinMin && fin > bloqueadoInicioMin) {
+        return { horaInicio: b.horaInicio, horaFin: b.horaFin, disponible: false, contactoWhatsapp: true };
+      }
+      return b;
+    });
 }
 
 export function horaAMinutos(hora: string): number {

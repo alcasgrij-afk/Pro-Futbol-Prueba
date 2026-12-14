@@ -12,7 +12,7 @@ import { borrarToken, obtenerToken, obtenerUsuario } from '../lib/api-client';
 const NAV = [
   { href: '/admin', label: 'Inicio', icon: House, exacto: true },
   { href: '/reservas', label: 'Resumen Diario', icon: CalendarBlank, exacto: false },
-  { href: '/admin/caja', label: 'Caja', icon: Wallet, exacto: true },
+  { href: '/admin/caja', label: 'Reservas', icon: Wallet, exacto: true },
   { href: '/admin/caja/productos', label: 'Tienda', icon: Storefront, exacto: false },
   { href: '/admin/inventario', label: 'Inventario', icon: Package, exacto: false },
   { href: '/admin/uniformes', label: 'Uniformes', icon: TShirt, exacto: false },

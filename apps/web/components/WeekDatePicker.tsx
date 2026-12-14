@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { WhatsappLogo } from '@phosphor-icons/react';
 import { TipoCancha, type CanchaDTO } from '@profutbol/shared-types';
 import { hoyISODias } from '../lib/fechas';
 
-type Bloque = { horaInicio: string; horaFin: string; disponible: boolean; categoriaAcademia?: string };
+const WHATSAPP_URL = 'https://wa.me/50237063030';
+
+type Bloque = { horaInicio: string; horaFin: string; disponible: boolean; categoriaAcademia?: string; contactoWhatsapp?: boolean };
 type InfoCancha = { bloques: Bloque[] } | 'error' | undefined;
 export type SlotElegido = { fecha: string; canchaId: string; canchaNombre: string; horaInicio: string; horaFin: string };
 
@@ -379,6 +382,23 @@ export default function WeekDatePicker({
                                 />
                               );
                             }
+                            if (b.contactoWhatsapp) {
+                              // Finde 1pm-4pm: no se ofrece autoreserva online,
+                              // se deriva a WhatsApp para atencion personalizada
+                              // (ver disponibilidad.util.ts, aplicarVentanaPublicaFinde).
+                              return (
+                                <a
+                                  key={key}
+                                  href={WHATSAPP_URL}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`${b.horaInicio}–${b.horaFin}: Atención personalizada por WhatsApp`}
+                                  className="aspect-square rounded-[9px] border-0 p-0 bg-[#25D366] grid place-items-center overflow-hidden hover:brightness-110"
+                                >
+                                  <WhatsappLogo className="w-[13px] h-[13px] sm:w-4 sm:h-4" weight="fill" color="#073b1f" />
+                                </a>
+                              );
+                            }
                             if (b.categoriaAcademia) {
                               // Bloqueo fijo de la academia (ver WeekDatePicker.tsx y
                               // canchas.service.ts): nunca seleccionable, se distingue
@@ -471,8 +491,11 @@ export default function WeekDatePicker({
           <span className="flex items-center gap-2">
             <span className="w-3.5 h-3.5 rounded-[5px] bg-[#0b0f17]" /> Academia
           </span>
+          <span className="flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded-[5px] bg-[#25D366]" /> Atención por WhatsApp
+          </span>
           <span className="flex items-center gap-1.5 sm:ml-auto sm:pl-4 sm:border-l sm:border-white/10">
-            <ClockIcon className="w-3.5 h-3.5" /> Lun–Sáb · 2:00 p.m.–10:00 p.m.
+            <ClockIcon className="w-3.5 h-3.5" /> Lun–Vie 5:00 a.m.–11:00 p.m. · Sáb–Dom 8:00 a.m.–10:00 p.m.
           </span>
         </div>
 

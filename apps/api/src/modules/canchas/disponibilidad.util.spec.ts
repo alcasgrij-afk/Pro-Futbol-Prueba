@@ -1,4 +1,5 @@
 import {
+  aplicarVentanaPublicaFinde,
   calcularBloquesDisponibilidad,
   horaAMinutos,
   minutosAHora,
@@ -99,5 +100,32 @@ describe('conversion de horas <-> minutos', () => {
     expect(() => horaAMinutos('25:00')).toThrow();
     expect(() => horaAMinutos('10:70')).toThrow();
     expect(() => horaAMinutos('no-es-hora')).toThrow();
+  });
+});
+
+describe('aplicarVentanaPublicaFinde', () => {
+  // Bloques de 05:00 a 23:00 cada 60 min, como los genera el horario real de
+  // la cancha (admin/caja) despues de resolverHorario.
+  const bloquesCompletos = calcularBloquesDisponibilidad(
+    { horaAperturaMin: 5 * 60, horaCierreMin: 23 * 60, duracionBloqueMin: 60 },
+    [],
+  );
+
+  it('no recorta nada entre semana', () => {
+    const resultado = aplicarVentanaPublicaFinde(bloquesCompletos, '2026-12-15'); // martes
+    expect(resultado).toEqual(bloquesCompletos);
+  });
+
+  it('en finde, recorta fuera de 08:00-22:00 y bloquea 13:00-16:00 con WhatsApp', () => {
+    const resultado = aplicarVentanaPublicaFinde(bloquesCompletos, '2026-12-13'); // domingo
+    expect(resultado[0].horaInicio).toBe('08:00');
+    expect(resultado[resultado.length - 1].horaFin).toBe('22:00');
+
+    const bloqueado = resultado.filter((b) => b.contactoWhatsapp);
+    expect(bloqueado.map((b) => b.horaInicio)).toEqual(['13:00', '14:00', '15:00']);
+    expect(bloqueado.every((b) => !b.disponible)).toBe(true);
+
+    expect(resultado.find((b) => b.horaInicio === '08:00')?.contactoWhatsapp).toBeUndefined();
+    expect(resultado.find((b) => b.horaInicio === '16:00')?.contactoWhatsapp).toBeUndefined();
   });
 });
