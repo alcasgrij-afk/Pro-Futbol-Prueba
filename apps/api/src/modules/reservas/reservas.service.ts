@@ -46,7 +46,7 @@ export class ReservasService {
     @InjectQueue(RESERVAS_QUEUE) private readonly reservasQueue: Queue,
   ) {}
 
-  async crearReserva(dto: CrearReservaDto) {
+  async crearReserva(dto: CrearReservaDto, opciones?: { permitirHoraPasada?: boolean }) {
     const cancha = await this.canchasService.obtenerPorId(dto.canchaId);
     if (!cancha.activa) {
       throw new BadRequestException('Esta cancha no esta disponible para reservas.');
@@ -64,8 +64,11 @@ export class ReservasService {
     const horaInicioMin = horaAMinutos(dto.horaInicio);
 
     // Mismo guard, pero de hora: si la fecha es hoy, el horario tampoco puede
-    // haber pasado ya (protege tanto el bot como el cobro en sede del panel).
-    if (dto.fecha === hoyLocal) {
+    // haber pasado ya (protege al bot publico). El cobro en sede (panel de
+    // Caja) pasa permitirHoraPasada=true: el staff puede registrar ahi un
+    // pago walk-in de un horario ya ocurrido hoy (ej. alguien pago en
+    // efectivo a mediodia y recien se carga por la tarde).
+    if (dto.fecha === hoyLocal && !opciones?.permitirHoraPasada) {
       const minutosAhora = d.getHours() * 60 + d.getMinutes();
       if (horaInicioMin < minutosAhora) {
         throw new BadRequestException('No se puede reservar una hora que ya pasó.');

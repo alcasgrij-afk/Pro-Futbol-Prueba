@@ -110,6 +110,10 @@ export default function CajaPage() {
   // Arrastre estilo Excel sobre la columna de una cancha: inicioFila/filaActual
   // son indices de fila (0 = aperturaMin) relativos a esa columna.
   const [arrastre, setArrastre] = useState<{ canchaId: string; inicioFila: number; filaActual: number } | null>(null);
+  // Copia "congelada" del arrastre que ya termino: se muestra en la grilla
+  // mientras el panel de cobro esta abierto (referencia visual de que horario
+  // se esta cobrando), y se limpia recien cuando el panel se cierra.
+  const [seleccionCongelada, setSeleccionCongelada] = useState<{ canchaId: string; inicioFila: number; filaActual: number } | null>(null);
   const columnasRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const [bloqueoModal, setBloqueoModal] = useState<TipoReserva.ESPECIAL | TipoReserva.ACADEMIA | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; reserva: ReservaDTO } | null>(null);
@@ -194,8 +198,11 @@ export default function CajaPage() {
 
   function iniciarArrastre(canchaId: string, offsetY: number) {
     const fila = filaDesdeOffsetY(offsetY);
-    const minutos = aperturaMin + fila * ROW_MIN;
-    if (fecha === hoyISO() && minutos < minutosAhora()) return; // hora ya pasada, no arrancar el arrastre
+    // El backend ya permite horas ya pasadas de hoy solo para el cobro en
+    // sede (ver ReservasService.crearReserva, permitirHoraPasada): el staff
+    // puede registrar aqui un walk-in de un horario que ya ocurrio, asi que
+    // toda la grilla (05:00-23:00) queda seleccionable sin importar la hora
+    // actual.
     setArrastre({ canchaId, inicioFila: fila, filaActual: fila });
   }
 
@@ -235,6 +242,7 @@ export default function CajaPage() {
     const minutosInicio = aperturaMin + inicioFila * ROW_MIN;
     const cantidadBloques = cancha ? Math.max(1, Math.round((filasCubiertas * ROW_MIN) / cancha.duracionBloqueMin)) : 1;
     setCobroModal({ canchaId: a.canchaId, horaInicio: minutosAHora(minutosInicio), cantidadBloques });
+    setSeleccionCongelada({ canchaId: a.canchaId, inicioFila, filaActual: inicioFila + filasCubiertas - 1 });
   }
 
   async function confirmarDesdeMenu(reserva: ReservaDTO) {
@@ -377,16 +385,20 @@ export default function CajaPage() {
                       />
                     ))}
 
-                    {arrastre && arrastre.canchaId === cancha.id && (
-                      <div
-                        aria-hidden
-                        className="absolute left-0.5 right-0.5 rounded bg-blue-400/30 border-2 border-blue-500 pointer-events-none"
-                        style={{
-                          top: Math.min(arrastre.inicioFila, arrastre.filaActual) * ROW_PX,
-                          height: (Math.abs(arrastre.filaActual - arrastre.inicioFila) + 1) * ROW_PX,
-                        }}
-                      />
-                    )}
+                    {(() => {
+                      const resaltado = arrastre?.canchaId === cancha.id ? arrastre : seleccionCongelada?.canchaId === cancha.id ? seleccionCongelada : null;
+                      if (!resaltado) return null;
+                      return (
+                        <div
+                          aria-hidden
+                          className="absolute left-0.5 right-0.5 rounded bg-blue-400/30 border-2 border-blue-500 pointer-events-none"
+                          style={{
+                            top: Math.min(resaltado.inicioFila, resaltado.filaActual) * ROW_PX,
+                            height: (Math.abs(resaltado.filaActual - resaltado.inicioFila) + 1) * ROW_PX,
+                          }}
+                        />
+                      );
+                    })()}
 
                     {bloques.map((r) => {
                       const horaInicioMin = horaAMinutos(r.horaInicio);
@@ -468,9 +480,13 @@ export default function CajaPage() {
           cantidadBloquesInicial={cobroModal.cantidadBloques}
           fecha={fecha}
           canchas={canchasMostradas}
-          onClose={() => setCobroModal(null)}
+          onClose={() => {
+            setCobroModal(null);
+            setSeleccionCongelada(null);
+          }}
           onCobrado={(detalle, nota) => {
             setCobroModal(null);
+            setSeleccionCongelada(null);
             setReciboNota(nota);
             setRecibo(detalle);
             cargarReservas();

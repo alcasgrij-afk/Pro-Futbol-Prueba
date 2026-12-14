@@ -392,7 +392,10 @@ export class PagosService {
     gratis?: boolean;
     montoQ?: number;
   }) {
-    const reserva = await this.reservasService.crearReserva({ ...dto, formaPago: FormaPago.EN_SEDE });
+    const reserva = await this.reservasService.crearReserva(
+      { ...dto, formaPago: FormaPago.EN_SEDE },
+      { permitirHoraPasada: true },
+    );
     const precioTotalQ = Number(reserva.precioTotalQ);
 
     let montoQ = dto.gratis ? 0 : precioTotalQ;
