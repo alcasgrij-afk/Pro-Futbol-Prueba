@@ -9,6 +9,79 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-14, Caja: horario completo, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026)
+
+Seguido de la Fase 8, sin checklist formal del cliente — pedidos puntuales
+en la misma sesión larga, documentados juntos porque tocan la misma
+pantalla (`/admin/caja`) y el mismo backend de reservas.
+
+- **Horario real de operación de ambas canchas expandido a 05:00-23:00**
+  (antes semana 14:00-22:00 / finde 08:00-22:00) — cambio de datos directo
+  en producción (`apps/api/prisma/actualizar-horario-canchas.ts`), no de
+  código: `resolverHorario` ya leía estos campos dinámicamente.
+- **Cajero nuevo "Alexis"** (`alexis@profutbolantigua.com`, rol
+  `RECEPCION`) vía `apps/api/prisma/crear-usuario-alexis.ts` (mismo patrón
+  que `crear-usuarios-staff.ts`). No hizo falta un rol nuevo: `RECEPCION`
+  ya podía vender/reservar sin poder tocar precios (`items-equipo`,
+  `movimientos-inventario`, `productos` POST/PATCH ya eran `ADMIN`-only).
+- **Módulo Inventario pasa a ser ADMIN-only** — `items-equipo` (listar) y
+  `movimientos-inventario` (ambos endpoints) pierden acceso de
+  `RECEPCION`; nav de `AdminLayout` oculta `/admin/inventario` para
+  no-ADMIN (mismo patrón que `/admin/reportes`). Afecta a **todos** los
+  cajeros existentes, no solo a Alexis.
+- **Horario público de fin de semana con corte por WhatsApp** —
+  `aplicarVentanaPublicaFinde` (`disponibilidad.util.ts`), usado solo por
+  `CanchasService.disponibilidad`/`disponibilidadTodas` (el único
+  consumidor público — ni el admin ni el bot interno lo tocan distinto):
+  sábado/domingo la autoreserva online solo ofrece 08:00-13:00 y
+  16:00-22:00; 13:00-16:00 se marca `contactoWhatsapp` en vez de
+  disponible/ocupado y el grid público (`WeekDatePicker`) lo muestra como
+  botón verde que abre WhatsApp (`wa.me/50237063030`) en vez de "No
+  disponible". Entre semana y en `/admin/caja` no cambia nada — el horario
+  real de la cancha sigue siendo 05:00-23:00 todos los días.
+- **Nav `/admin/caja` relabeled "Reservas"** (antes "Caja" — ya existía un
+  `/reservas` distinto con label "Resumen Diario", se mantiene).
+- **Drag-select estilo Excel en la grilla de `/admin/caja`** — click y
+  arrastre vertical sobre las celdas de una cancha selecciona
+  horaInicio+duración de una vez (antes: click simple abría el panel con
+  duración fija en 1 bloque, elegida después a mano con 3 botones); un
+  click simple sigue dando 1 bloque. La selección queda resaltada en la
+  grilla mientras el panel "Cobrar en sede" está abierto (antes
+  desaparecía apenas se soltaba el mouse), se limpia al cerrar o cobrar.
+- **Toda la grilla de Caja es ahora click/drag-seleccionable, incluidas
+  horas ya pasadas de hoy** — antes el arrastre bloqueaba horas de hoy
+  anteriores a la hora actual; el staff necesita poder registrar un cobro
+  walk-in de un horario que ya ocurrió (ej. pago en efectivo a mediodía
+  cargado hasta la tarde). `ReservasService.crearReserva` gana un flag
+  interno `permitirHoraPasada`, usado solo por
+  `PagosService.cobrarReservaSede` (staff-only vía `@Roles`) — el bot
+  público y el resto de los flujos siguen sin poder reservar una hora ya
+  pasada **del mismo día**; reservar una fecha pasada sigue bloqueado sin
+  excepción (ese guard no se tocó).
+- **Carga histórica de reservaciones de diciembre 2026** —
+  `apps/api/prisma/importar-reservaciones-dic2026.ts`: 22 reservaciones
+  reales (8 bloqueos `ESPECIAL` sin costo + 14 alquileres `NORMAL` con
+  `Pago` `COMPLETADO`) del calendario viejo (.xls de cxScheduler, sin
+  campo de cancha), filtradas a mano (se descartaron 22 canceladas, 19
+  sin teléfono válido, 1 duplicado) y con cancha inferida por nombre
+  explícito o solape de horario. Insert directo por Prisma (fechas
+  pasadas — `crearReserva` las rechaza siempre, a propósito). Verificado
+  en producción: 49 reservas totales en el rango 1-13 dic (18 `NORMAL` + 8
+  `ESPECIAL` + 23 `ACADEMIA` preexistentes), 17 `Pago` `COMPLETADO`. Se
+  detectó y corrigió en la misma sesión un bug de zona horaria
+  (`creadoEn`/`confirmadoEn` se armaban sin offset explícito y tomaban la
+  zona local de la máquina que corre el script en vez de GT/UTC-6 — no
+  afectó `fecha`/`horaInicioMin`/`horaFinMin`, que es lo que pinta la
+  grilla).
+- Commits `ed1f678`, `e7168f6`, `0f973ee`, `5342ece`. Tests de
+  `canchas`/`chat`/`reservas`/`pagos`/`items-equipo`/
+  `movimientos-inventario` en verde en cada paso; build+lint limpios en
+  API y web (29/29 rutas).
+- **⚠️ Nota abierta, no resuelta en esta sesión:** `/admin/caja` tiene
+  `DateStepper min={hoyISO()}`, así que hoy no se puede navegar ahí para
+  *ver* diciembre 1-13 en el grid (sí existen en la base y en reportes).
+  Si se quiere también poder verlas ahí, es un cambio de UI aparte.
+
 ## Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)
 
 Segunda lista de requerimientos del cliente, sobre Torneos/Reportes/Academia.
@@ -1236,5 +1309,7 @@ verificación en browser.
 | Reservas UX fixes (sub-proyecto 4) | Se evaluó `UI_REVIEW.md` (auditoría 2026-09-13) como fuente de alcance | Cerrado sin trabajo (2026-12-04): todo lo que esa auditoría listaba sobre reservas (público `/reservar` + admin `(dashboard)/reservas`) ya estaba resuelto por el rediseño del chat y la re-auditoría 2026-09-14 (§11); el único ítem reservas-adyacente abierto (m13) es en realidad un fix de `admin/academia.page.tsx`, fuera de este sub-proyecto; ver sección nueva "Cerrado (2026-12-04): sub-proyecto 4" |
 | Checklist de requerimientos del cliente (uniformes sin stock, nombre de producto truncado, Esc retrocede paso, reservas multi-hora) | `PedidoUniforme.faltaStock`; quitado `truncate` en catálogo/carrito de `admin/caja/productos`; Escape en `NuevoCobroModal` retrocede un paso; `ReservasService.crearReserva` acepta `horaFin` multi-bloque para `NORMAL` (ambos `formaPago`), cobrando `cantidadBloques * precio` | ✅ resuelto (2026-12-05): 218/218 tests (+5), build+lint limpios; ✅ migración `20261204190000_pedido_uniforme_falta_stock` confirmada aplicada en producción (2026-12-05); ❌ pendiente: el flujo público `/reservar` (chatbot) no expone selección multi-hora todavía — requiere nuevo estado en la FSM de chat, feature separada; ver sección nueva "Resuelto (2026-12-05, checklist de requerimientos del cliente)" |
 | Checklist de requerimientos del cliente — Torneos/Reportes/Academia (Fase 8) | Torneo `RELAMPAGO` + cancelación/reembolso de inscripción; `tarifaArbitroQ` por torneo; capitán→representante (obligatorios); `ConceptoPago.montoQ` fijo (tarjetas/apelación); modelos nuevos `Jugador` (DPI único por torneo + documentación), `ReportePartido` (cobra tarjetas automático), `Apelacion` (cobra al presentar); `Partido.horaInicio` + impresión filtrada por torneo/franja; subida a Vercel Blob (`@vercel/blob`); `Alumno.tipoSangre`/`contactoAgregadoWhatsapp` | ✅ resuelto (2026-12-05, commit `3af821b`): 246/246 tests relevantes (245 pasan + 1 falla preexistente no relacionada), build+lint limpios (API+web, 30/30 rutas); fixes de seguridad en la misma sesión (IDOR en registro de jugadores y subida sin auth, ambos corregidos a ADMIN/RECEPCION; allowlist de `contentType` + límite de tamaño + sanitización de nombre de archivo en el upload); ✅ `BLOB_READ_WRITE_TOKEN` creado (Vercel Blob store `profutbol-blob`) y configurado en el env group de Render, deploy `live` confirmado (2026-12-05) — ⚠️ prueba end-to-end real de `POST /torneos/uploads` pendiente, a cargo del usuario; ✅ migración `20261205120000_torneos_reportes_academia` confirmada aplicada en producción; ⚠️ `@vercel/blob` trajo una vulnerabilidad `zod` alta sin fix disponible (vía `@vercel/oidc`, no afecta la subida en sí); ver sección nueva "Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)" |
+
+| Caja: horario 05:00-23:00, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026 | Canchas abiertas 5am-11pm todos los días; `RolUsuario.RECEPCION` nuevo ("Alexis") sin acceso a Inventario (ahora ADMIN-only); grilla de Caja con selección por arrastre (horaInicio+duración de una vez) resaltada mientras el panel de cobro está abierto, seleccionable incluso en horas ya pasadas de hoy (solo para el cobro en sede, staff); horario público de finde con corte 13:00-16:00 → WhatsApp; 22 reservaciones históricas de diciembre 2026 importadas desde un .xls viejo | ✅ resuelto (2026-12-14, commits `ed1f678`/`e7168f6`/`0f973ee`/`5342ece`): build+lint limpios (API+web, 29/29 rutas); ver sección nueva "Resuelto (2026-12-14, Caja: horario completo, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
