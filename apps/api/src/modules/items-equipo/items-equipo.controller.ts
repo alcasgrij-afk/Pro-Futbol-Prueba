@@ -11,7 +11,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 export class ItemsEquipoController {
   constructor(private readonly itemsEquipoService: ItemsEquipoService) {}
 
-  @Roles(RolUsuario.ADMIN, RolUsuario.RECEPCION)
+  @Roles(RolUsuario.ADMIN)
   @Get()
   listar(@Query('activo') activo?: string) {
     return this.itemsEquipoService.listar(activo === 'true');

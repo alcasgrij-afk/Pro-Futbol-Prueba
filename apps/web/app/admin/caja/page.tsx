@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EstadoReserva, FormaPago, GatewayPago, MotivoCancelacion, TipoCancha, TipoReserva, type CanchaDTO, type ReservaDTO } from '@profutbol/shared-types';
 import { api, ApiError, type PagoDetalle } from '../../../lib/api-client';
 import { hoyISO } from '../../../lib/fechas';
@@ -106,7 +106,11 @@ export default function CajaPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [cobroModal, setCobroModal] = useState<{ canchaId: string; horaInicio: string } | null>(null);
+  const [cobroModal, setCobroModal] = useState<{ canchaId: string; horaInicio: string; cantidadBloques: number } | null>(null);
+  // Arrastre estilo Excel sobre la columna de una cancha: inicioFila/filaActual
+  // son indices de fila (0 = aperturaMin) relativos a esa columna.
+  const [arrastre, setArrastre] = useState<{ canchaId: string; inicioFila: number; filaActual: number } | null>(null);
+  const columnasRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const [bloqueoModal, setBloqueoModal] = useState<TipoReserva.ESPECIAL | TipoReserva.ACADEMIA | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; reserva: ReservaDTO } | null>(null);
   const [modificarModal, setModificarModal] = useState<ReservaDTO | null>(null);
@@ -184,11 +188,53 @@ export default function CajaPage() {
     return mapa;
   }, [reservas]);
 
-  function abrirCobroDesdeClick(canchaId: string, offsetY: number) {
-    const bloque = Math.floor(offsetY / ROW_PX);
-    const minutos = aperturaMin + bloque * ROW_MIN;
-    if (fecha === hoyISO() && minutos < minutosAhora()) return; // hora ya pasada, no abrir el modal
-    setCobroModal({ canchaId, horaInicio: minutosAHora(minutos) });
+  function filaDesdeOffsetY(offsetY: number): number {
+    return Math.min(Math.max(Math.floor(offsetY / ROW_PX), 0), Math.max(filas - 1, 0));
+  }
+
+  function iniciarArrastre(canchaId: string, offsetY: number) {
+    const fila = filaDesdeOffsetY(offsetY);
+    const minutos = aperturaMin + fila * ROW_MIN;
+    if (fecha === hoyISO() && minutos < minutosAhora()) return; // hora ya pasada, no arrancar el arrastre
+    setArrastre({ canchaId, inicioFila: fila, filaActual: fila });
+  }
+
+  // mousemove/mouseup en window (no en el div de la columna): el arrastre
+  // debe seguir funcionando aunque el mouse salga de la columna angosta.
+  useEffect(() => {
+    if (!arrastre) return;
+
+    function onMove(e: MouseEvent) {
+      const el = columnasRef.current.get(arrastre!.canchaId);
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const fila = filaDesdeOffsetY(e.clientY - rect.top);
+      setArrastre((a) => (a ? { ...a, filaActual: fila } : a));
+    }
+
+    function onUp() {
+      setArrastre((a) => {
+        if (a) finalizarArrastre(a);
+        return null;
+      });
+    }
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrastre]);
+
+  function finalizarArrastre(a: { canchaId: string; inicioFila: number; filaActual: number }) {
+    const cancha = canchasMostradas.find((c) => c.id === a.canchaId);
+    const inicioFila = Math.min(a.inicioFila, a.filaActual);
+    const filasCubiertas = Math.abs(a.filaActual - a.inicioFila) + 1;
+    const minutosInicio = aperturaMin + inicioFila * ROW_MIN;
+    const cantidadBloques = cancha ? Math.max(1, Math.round((filasCubiertas * ROW_MIN) / cancha.duracionBloqueMin)) : 1;
+    setCobroModal({ canchaId: a.canchaId, horaInicio: minutosAHora(minutosInicio), cantidadBloques });
   }
 
   async function confirmarDesdeMenu(reserva: ReservaDTO) {
@@ -312,11 +358,15 @@ export default function CajaPage() {
                     {cancha.nombre}
                   </div>
                   <div
-                    className="relative cursor-pointer"
+                    ref={(el) => {
+                      if (el) columnasRef.current.set(cancha.id, el);
+                      else columnasRef.current.delete(cancha.id);
+                    }}
+                    className="relative cursor-pointer select-none"
                     style={{ height: filas * ROW_PX }}
-                    onClick={(e) => {
+                    onMouseDown={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect();
-                      abrirCobroDesdeClick(cancha.id, e.clientY - rect.top);
+                      iniciarArrastre(cancha.id, e.clientY - rect.top);
                     }}
                   >
                     {horasEje.map((min, i) => (
@@ -327,6 +377,17 @@ export default function CajaPage() {
                       />
                     ))}
 
+                    {arrastre && arrastre.canchaId === cancha.id && (
+                      <div
+                        aria-hidden
+                        className="absolute left-0.5 right-0.5 rounded bg-blue-400/30 border-2 border-blue-500 pointer-events-none"
+                        style={{
+                          top: Math.min(arrastre.inicioFila, arrastre.filaActual) * ROW_PX,
+                          height: (Math.abs(arrastre.filaActual - arrastre.inicioFila) + 1) * ROW_PX,
+                        }}
+                      />
+                    )}
+
                     {bloques.map((r) => {
                       const horaInicioMin = horaAMinutos(r.horaInicio);
                       const horaFinMin = horaAMinutos(r.horaFin);
@@ -336,6 +397,7 @@ export default function CajaPage() {
                         <div
                           key={r.id}
                           onClick={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
                           onContextMenu={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -365,7 +427,7 @@ export default function CajaPage() {
         </div>
       )}
 
-      <p className="text-xs text-gray-500">Click en un espacio libre para cobrar en sede (completo o abono). Click derecho en una reserva para confirmar, cobrar el saldo, modificar, aplicar un caso de clima o eliminar.</p>
+      <p className="text-xs text-gray-500">Click y arrastrá sobre un espacio libre para elegir horario y duración de una vez (un click simple reserva 1 bloque) y cobrar en sede (completo o abono). Click derecho en una reserva para confirmar, cobrar el saldo, modificar, aplicar un caso de clima o eliminar.</p>
 
       {/* Menu contextual */}
       {menu && (
@@ -403,6 +465,7 @@ export default function CajaPage() {
         <CobrarSedeModal
           canchaId={cobroModal.canchaId}
           horaInicio={cobroModal.horaInicio}
+          cantidadBloquesInicial={cobroModal.cantidadBloques}
           fecha={fecha}
           canchas={canchasMostradas}
           onClose={() => setCobroModal(null)}
@@ -541,6 +604,7 @@ export default function CajaPage() {
 function CobrarSedeModal({
   canchaId,
   horaInicio,
+  cantidadBloquesInicial = 1,
   fecha,
   canchas,
   onClose,
@@ -548,6 +612,7 @@ function CobrarSedeModal({
 }: {
   canchaId: string;
   horaInicio: string;
+  cantidadBloquesInicial?: number;
   fecha: string;
   canchas: CanchaConHorario[];
   onClose: () => void;
@@ -567,7 +632,7 @@ function CobrarSedeModal({
   const [aplicarGratis, setAplicarGratis] = useState(false);
   const [esAbono, setEsAbono] = useState(false);
   const [abono, setAbono] = useState('');
-  const [cantidadBloques, setCantidadBloques] = useState(1);
+  const [cantidadBloques, setCantidadBloques] = useState(cantidadBloquesInicial);
 
   // Cliente Valorado (VIP): al completar el telefono (8 digitos) se consulta
   // si le toca la reserva gratis del ciclo (cada 6ta). Numero nuevo/sin VIP
@@ -692,7 +757,7 @@ function CobrarSedeModal({
         <label className="block text-xs font-medium text-gray-600">
           Duración
           <div className="mt-1 flex gap-1 bg-gray-50 border border-gray-300 rounded-md p-1">
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: Math.max(3, cantidadBloquesInicial) }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 type="button"

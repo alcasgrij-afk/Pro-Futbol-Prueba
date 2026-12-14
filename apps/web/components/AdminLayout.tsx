@@ -50,7 +50,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setListo(true);
   }, [router]);
 
-  const navVisible = NAV.filter((item) => item.href !== '/admin/reportes' || rol === RolUsuario.ADMIN);
+  const SOLO_ADMIN = ['/admin/reportes', '/admin/inventario'];
+  const navVisible = NAV.filter((item) => !SOLO_ADMIN.includes(item.href) || rol === RolUsuario.ADMIN);
 
   function cerrarSesion() {
     borrarToken();

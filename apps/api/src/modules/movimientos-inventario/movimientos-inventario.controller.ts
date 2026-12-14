@@ -8,7 +8,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 
 @ApiTags('movimientos-inventario')
 @ApiBearerAuth()
-@Roles(RolUsuario.ADMIN, RolUsuario.RECEPCION)
+@Roles(RolUsuario.ADMIN)
 @Controller('movimientos-inventario')
 export class MovimientosInventarioController {
   constructor(private readonly movimientosService: MovimientosInventarioService) {}
