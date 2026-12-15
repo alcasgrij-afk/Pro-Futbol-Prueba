@@ -1,6 +1,6 @@
 'use client';
 
-import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput, ItemEquipoDTO, MovimientoInventarioDTO, CrearItemEquipoInput, ActualizarItemEquipoInput, CrearMovimientoInventarioInput, JugadorDTO, CrearJugadorInput, ReportePartidoDTO, CrearReportePartidoInput, ApelacionDTO, CrearApelacionInput, EstadoApelacion } from '@profutbol/shared-types';
+import type { ApiErrorResponse, LoginResponse, ReservaDTO, TorneoDTO, EquipoDTO, PartidoDTO, PosicionDTO, FormatoTorneo, EstadoTorneo, AlumnoDTO, AcademiaMensualidadDTO, AsistenciaDTO, ReporteIngresosDTO, ReporteOcupacionDTO, ReporteMorosidadDTO, ProductoDTO, VentaDTO, CrearVentaInput, AnularVentaInput, GastoDTO, CrearGastoInput, ResumenGastosDTO, CobrarSedeInput, ReprogramarReservaInput, CrearReservaBloqueoInput, CrearReservaRecurrenteInput, EstadoClienteValoradoDTO, GatewayPago, MotivoCancelacion, ArbitroDTO, ConceptoPagoDTO, CobrarManualInput, CobrarAbonoInput, ReembolsarReservaInput, SaldoReservaDTO, ReporteCierreDTO, TipoPagoReferencia, ClienteListadoDTO, ActualizarClienteInput, PersonaAutorizadaDTO, EstadoCuentaEquipoDTO, GoleadorDTO, PorteroDTO, PedidoUniformeDTO, CrearPedidoUniformeInput, ItemEquipoDTO, MovimientoInventarioDTO, CrearItemEquipoInput, ActualizarItemEquipoInput, CrearMovimientoInventarioInput, JugadorDTO, CrearJugadorInput, ReportePartidoDTO, CrearReportePartidoInput, ApelacionDTO, CrearApelacionInput, EstadoApelacion, UsuarioDTO, CrearUsuarioRespuesta, RegistroActividadDTO, HorarioAcceso, RolUsuario } from '@profutbol/shared-types';
 
 const TOKEN_KEY = 'profutbol_access_token';
 const REFRESH_KEY = 'profutbol_refresh_token';
@@ -302,6 +302,23 @@ export const api = {
 
   actualizarArbitro: (id: string, datos: { nombre?: string; telefono?: string; activo?: boolean }) =>
     request<ArbitroDTO>(`/arbitros/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+
+  // /admin/usuarios (ADMIN-only, el backend rechaza el resto con 403).
+  listarUsuarios: () => request<UsuarioDTO[]>('/usuarios'),
+
+  crearUsuario: (datos: { nombre: string; email: string; rol: RolUsuario }) =>
+    request<CrearUsuarioRespuesta>('/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
+
+  actualizarUsuario: (id: string, datos: { activo?: boolean; rol?: RolUsuario; horarioAcceso?: HorarioAcceso | null }) =>
+    request<UsuarioDTO>(`/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+
+  listarActividad: (filtros?: { usuarioId?: string; limit?: number }) => {
+    const params = new URLSearchParams();
+    if (filtros?.usuarioId) params.set('usuarioId', filtros.usuarioId);
+    if (filtros?.limit) params.set('limit', String(filtros.limit));
+    const qs = params.toString();
+    return request<RegistroActividadDTO[]>(`/usuarios/actividad${qs ? `?${qs}` : ''}`);
+  },
 
   listarConceptosPago: (activo?: boolean) =>
     request<ConceptoPagoDTO[]>(`/conceptos-pago${activo !== undefined ? `?activo=${activo}` : ''}`),

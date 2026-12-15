@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { CalendarBlank, ChartBar, CreditCard, GraduationCap, House, Package, Storefront, TShirt, Trophy, Users, Wallet } from '@phosphor-icons/react';
+import { CalendarBlank, ChartBar, CreditCard, GraduationCap, House, Package, Storefront, TShirt, Trophy, UserGear, Users, Wallet } from '@phosphor-icons/react';
 import { RolUsuario } from '@profutbol/shared-types';
 import { borrarToken, obtenerToken, obtenerUsuario } from '../lib/api-client';
 
@@ -21,6 +21,7 @@ const NAV = [
   { href: '/admin/torneos', label: 'Torneos', icon: Trophy, exacto: false },
   { href: '/admin/academia', label: 'Academia', icon: GraduationCap, exacto: false },
   { href: '/admin/reportes', label: 'Reportes', icon: ChartBar, exacto: false },
+  { href: '/admin/usuarios', label: 'Usuarios', icon: UserGear, exacto: false },
 ] as const;
 
 function esActivo(pathname: string, href: string, exacto: boolean): boolean {
@@ -50,7 +51,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setListo(true);
   }, [router]);
 
-  const SOLO_ADMIN = ['/admin/reportes', '/admin/inventario'];
+  const SOLO_ADMIN = ['/admin/reportes', '/admin/inventario', '/admin/usuarios'];
   const navVisible = NAV.filter((item) => !SOLO_ADMIN.includes(item.href) || rol === RolUsuario.ADMIN);
 
   function cerrarSesion() {

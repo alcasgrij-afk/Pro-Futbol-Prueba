@@ -147,10 +147,34 @@ model Usuario {
   activo          Boolean     @default(true)
   intentosFallidos Int        @default(0)
   bloqueadoHasta  DateTime?
+  ultimoLoginEn   DateTime?
+  // Horario permitido por dia de semana: { "1": {desdeMin,hastaMin}, ... },
+  // clave = getDay() (0=domingo..6=sabado). Dia ausente o campo entero null
+  // = sin restriccion. Ver horario-acceso.util.ts.
+  horarioAcceso   Json?
   creadoEn        DateTime    @default(now())
   actualizadoEn   DateTime    @updatedAt
+  registrosActividad RegistroActividad[]
 
   @@map("usuarios")
+}
+
+/// Bitacora de toda accion de escritura (POST/PATCH/PUT/DELETE) de un
+/// usuario logueado, mas los intentos de login (ver ActividadInterceptor y
+/// AuthService.login). Solo para el panel /admin/usuarios (ADMIN).
+model RegistroActividad {
+  id        String    @id @default(uuid())
+  usuarioId String?
+  usuario   Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  metodo    String
+  ruta      String
+  exitoso   Boolean   @default(true)
+  detalle   String?
+  creadoEn  DateTime  @default(now())
+
+  @@index([usuarioId])
+  @@index([creadoEn])
+  @@map("registros_actividad")
 }
 
 /// Clientes finales que reservan cancha (identificados por telefono, no

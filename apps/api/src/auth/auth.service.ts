@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { dentroDeHorarioAcceso } from '../modules/usuarios/horario-acceso.util';
 
 @Injectable()
 export class AuthService {
@@ -20,6 +21,14 @@ export class AuthService {
       throw new UnauthorizedException('Correo o contrasena incorrectos.');
     }
 
+    // Horario de acceso (panel /admin/usuarios): mismo chequeo se repite en
+    // JwtStrategy.validate para matar una sesion viva si el horario ya no
+    // aplica, no solo para bloquear el login.
+    if (!dentroDeHorarioAcceso(usuario.horarioAcceso, new Date())) {
+      await this.registrarIntentoLogin(usuario.id, false, 'fuera del horario de acceso permitido');
+      throw new UnauthorizedException('Fuera del horario de acceso permitido para esta cuenta.');
+    }
+
     // Bloqueo de cuenta (PENDIENTES.md 3.1): 5 fallos consecutivos -> 15 min.
     // Se revisa antes de comparar el hash para no gastar CPU en una cuenta
     // ya bloqueada.
@@ -27,6 +36,7 @@ export class AuthService {
     const DURACION_BLOQUEO_MS = 15 * 60 * 1000;
     const ahora = new Date();
     if (usuario.bloqueadoHasta && usuario.bloqueadoHasta > ahora) {
+      await this.registrarIntentoLogin(usuario.id, false, 'cuenta bloqueada por intentos fallidos');
       throw new UnauthorizedException(
         'Cuenta temporalmente bloqueada por intentos fallidos. Intenta de nuevo mas tarde.',
       );
@@ -54,16 +64,28 @@ export class AuthService {
           data: { bloqueadoHasta: new Date(ahora.getTime() + DURACION_BLOQUEO_MS) },
         });
       }
+      await this.registrarIntentoLogin(usuario.id, false, 'contrasena incorrecta');
       throw new UnauthorizedException('Correo o contrasena incorrectos.');
     }
 
     // Credenciales validas: limpiar cualquier estado de bloqueo previo.
     await this.prisma.usuario.update({
       where: { id: usuario.id },
-      data: { intentosFallidos: 0, bloqueadoHasta: null },
+      data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoLoginEn: new Date() },
     });
+    await this.registrarIntentoLogin(usuario.id, true);
 
     return this.emitirTokens(usuario.id, usuario.email, usuario.rol);
+  }
+
+  // Login es @Public() (sin req.user), asi que no pasa por ActividadInterceptor
+  // — se registra aqui a mano. Solo cuando el email ya resolvio a un usuario
+  // real: un intento con email inexistente no tiene a quien atribuirselo, y
+  // ya esta cubierto por el throttle de /auth/login.
+  private async registrarIntentoLogin(usuarioId: string, exitoso: boolean, detalle?: string) {
+    await this.prisma.registroActividad.create({
+      data: { usuarioId, metodo: 'POST', ruta: '/auth/login', exitoso, detalle },
+    });
   }
 
   /**

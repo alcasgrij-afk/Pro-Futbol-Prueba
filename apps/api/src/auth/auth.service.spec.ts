@@ -26,6 +26,9 @@ describe('AuthService', () => {
         update: jest.fn().mockResolvedValue({}),
         findUnique: jest.fn(),
       },
+      registroActividad: {
+        create: jest.fn().mockResolvedValue({}),
+      },
     };
     service = new AuthService(prisma, new JwtService({}), new ConfigService());
   });
@@ -101,7 +104,30 @@ describe('AuthService', () => {
       await expect(service.login('admin@profutbolantigua.com', 'buena')).resolves.toBeDefined();
       expect(prisma.usuario.update).toHaveBeenLastCalledWith({
         where: { id: 'u1' },
-        data: { intentosFallidos: 0, bloqueadoHasta: null },
+        data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoLoginEn: expect.any(Date) },
+      });
+      expect(prisma.registroActividad.create).toHaveBeenLastCalledWith({
+        data: { usuarioId: 'u1', metodo: 'POST', ruta: '/auth/login', exitoso: true, detalle: undefined },
+      });
+    });
+
+    it('rechaza fuera del horario de acceso permitido sin verificar hash', async () => {
+      const ahora = new Date();
+      const diaDeHoy = String(ahora.getDay());
+      const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
+      // Rango de 1 minuto que ya paso hace 2 horas: siempre fuera de rango sin importar cuando corra el test.
+      const desdeMin = (minutosAhora + 120) % 1440;
+      prisma.usuario.findUnique.mockResolvedValue({
+        ...usuarioBase,
+        horarioAcceso: { [diaDeHoy]: { desdeMin, hastaMin: (desdeMin + 1) % 1440 } },
+      });
+
+      await expect(service.login('admin@profutbolantigua.com', 'cualquiera')).rejects.toThrow(
+        'Fuera del horario de acceso permitido',
+      );
+      expect(bcryptMock.compare).not.toHaveBeenCalled();
+      expect(prisma.registroActividad.create).toHaveBeenLastCalledWith({
+        data: { usuarioId: 'u1', metodo: 'POST', ruta: '/auth/login', exitoso: false, detalle: 'fuera del horario de acceso permitido' },
       });
     });
   });

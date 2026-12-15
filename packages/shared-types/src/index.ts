@@ -271,6 +271,43 @@ export interface ApiErrorResponse {
   error?: string;
 }
 
+// ---------- Usuarios (gestion admin-only) ----------
+
+export interface ReglaHorarioDia {
+  desdeMin: number;
+  hastaMin: number;
+}
+
+/** Clave = dia de semana ("0"=domingo.."6"=sabado); dia ausente = sin restriccion. */
+export type HorarioAcceso = Record<string, ReglaHorarioDia>;
+
+export interface UsuarioDTO {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: RolUsuario;
+  activo: boolean;
+  ultimoLoginEn?: string | null;
+  horarioAcceso?: HorarioAcceso | null;
+  creadoEn: string;
+}
+
+export interface CrearUsuarioRespuesta {
+  usuario: UsuarioDTO;
+  passwordTemporal: string;
+}
+
+export interface RegistroActividadDTO {
+  id: string;
+  usuarioId: string | null;
+  usuario?: { nombre: string } | null;
+  metodo: string;
+  ruta: string;
+  exitoso: boolean;
+  detalle?: string | null;
+  creadoEn: string;
+}
+
 // ---------- Reportes (Fase 5) ----------
 
 export interface ReporteIngresosDTO {
