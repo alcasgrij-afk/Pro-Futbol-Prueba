@@ -9,6 +9,7 @@ import DateStepper from '../../../components/DateStepper';
 import ReciboImprimible from '../../../components/ReciboImprimible';
 import CobrarSaldoModal from '../../../components/CobrarSaldoModal';
 import ClimaModal from '../../../components/ClimaModal';
+import TelefonoInput from '../../../components/TelefonoInput';
 
 // La cancha en este endpoint trae mas campos que CanchaDTO (horario de
 // operacion); se piden directo con fetch (igual que WeekDatePicker, que ya
@@ -57,6 +58,14 @@ const COLOR_TIPO: Record<string, string> = {
 const ETIQUETA_TIPO: Record<string, string> = {
   [TipoReserva.ESPECIAL]: 'Especial',
   [TipoReserva.ACADEMIA]: 'Academia',
+};
+
+// Diferenciador visual de cancha en el header de cada columna de la grilla
+// (colores distintos de los de COLOR_ESTADO/COLOR_TIPO para no confundirse
+// con el color de una reserva).
+const COLOR_CANCHA: Record<string, string> = {
+  [TipoCancha.FUTBOL_5]: 'border-t-4 border-t-teal-500 bg-teal-50/60 text-teal-900',
+  [TipoCancha.FUTBOL_7]: 'border-t-4 border-t-rose-500 bg-rose-50/60 text-rose-900',
 };
 
 const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -362,7 +371,7 @@ export default function CajaPage() {
               const bloques = reservasPorCancha.get(cancha.id) ?? [];
               return (
                 <div key={cancha.id} className="flex-1 border-r border-gray-200 last:border-r-0 min-w-[220px]">
-                  <div className="h-10 border-b border-gray-200 flex items-center justify-center font-semibold text-sm text-navy">
+                  <div className={`h-10 border-b border-gray-200 flex items-center justify-center font-semibold text-sm ${COLOR_CANCHA[cancha.tipo] ?? 'text-navy'}`}>
                     {cancha.nombre}
                   </div>
                   <div
@@ -798,12 +807,10 @@ function CobrarSedeModal({
 
         <label className="block text-xs font-medium text-gray-600">
           Telefono
-          <input
-            type="tel"
-            inputMode="numeric"
+          <TelefonoInput
             placeholder="XXXX-XXXX"
-            value={form.clienteTelefono.length > 4 ? `${form.clienteTelefono.slice(0, 4)}-${form.clienteTelefono.slice(4)}` : form.clienteTelefono}
-            onChange={(e) => setForm({ ...form, clienteTelefono: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+            value={form.clienteTelefono}
+            onChange={(digitos) => setForm({ ...form, clienteTelefono: digitos })}
             className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
           />
         </label>
@@ -1191,12 +1198,10 @@ function BloqueoModal({
 
         <label className="block text-xs font-medium text-gray-600">
           Telefono
-          <input
-            type="tel"
-            inputMode="numeric"
+          <TelefonoInput
             placeholder="XXXX-XXXX"
-            value={form.clienteTelefono.length > 4 ? `${form.clienteTelefono.slice(0, 4)}-${form.clienteTelefono.slice(4)}` : form.clienteTelefono}
-            onChange={(e) => setForm({ ...form, clienteTelefono: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+            value={form.clienteTelefono}
+            onChange={(digitos) => setForm({ ...form, clienteTelefono: digitos })}
             className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
           />
         </label>

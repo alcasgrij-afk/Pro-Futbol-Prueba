@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { MensajeSaliente } from '@profutbol/shared-types';
 import WeekDatePicker, { type SlotElegido } from '../../components/WeekDatePicker';
 import SiteHeader from '../../components/public/SiteHeader';
+import TelefonoInput from '../../components/TelefonoInput';
 
 // Cuanto dura el resaltado (una sola vez) del boton "Reservar Ahora"
 // despues de elegir un horario en el picker.
@@ -390,17 +391,12 @@ export default function ReservarPage() {
                 aria-label="Tu nombre"
                 className="min-h-11 rounded-xl border border-[#bddff7] bg-white px-3 py-2 text-sm text-[#173f70] outline-none focus:border-[#0d76e8] disabled:opacity-50"
               />
-              <input
-                type="tel"
-                inputMode="numeric"
-                // El estado guarda solo los 8 digitos (lo que se manda al bot);
-                // el guion es puramente de presentacion, insertado al mostrar.
-                value={contactoTelefono.length > 4 ? `${contactoTelefono.slice(0, 4)}-${contactoTelefono.slice(4)}` : contactoTelefono}
-                onChange={(e) => setContactoTelefono(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              <TelefonoInput
+                value={contactoTelefono}
+                onChange={setContactoTelefono}
                 disabled={cargando}
                 placeholder="XXXX-XXXX"
-                aria-label="Tu teléfono, 8 dígitos"
-                maxLength={9}
+                ariaLabel="Tu teléfono, 8 dígitos"
                 className="min-h-11 rounded-xl border border-[#bddff7] bg-white px-3 py-2 text-sm text-[#173f70] outline-none focus:border-[#0d76e8] disabled:opacity-50"
               />
               <label className="flex items-start gap-2 text-xs text-[#173f70] pt-1">

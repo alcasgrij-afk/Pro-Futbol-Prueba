@@ -1,5 +1,7 @@
 'use client';
 
+import { formatTelefono } from '../lib/telefono';
+
 /**
  * Recibo/reporte imprimible generico, reusado por cobro en sede, venta de
  * productos y reporte de gastos. Oculto en pantalla salvo durante la
@@ -37,7 +39,7 @@ export default function ReciboImprimible({
         <p className="font-bold mt-2">{titulo}</p>
         {numeroRecibo && <p className="text-xs">No. {numeroRecibo}</p>}
         {subtitulo && <p className="text-xs">{subtitulo}</p>}
-        {cliente?.nombre && <p className="text-xs">Cliente: {cliente.nombre}{cliente.telefono ? ` · ${cliente.telefono}` : ''}</p>}
+        {cliente?.nombre && <p className="text-xs">Cliente: {cliente.nombre}{cliente.telefono ? ` · ${formatTelefono(cliente.telefono)}` : ''}</p>}
         {metodoPago && <p className="text-xs">Pago: {metodoPago}</p>}
         <p className="text-xs">{new Date().toLocaleString('es-GT')}</p>
       </div>

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TallaGuante, TallaBalon, type PedidoUniformeDTO } from '@profutbol/shared-types';
 import { api, ApiError } from '../../../lib/api-client';
+import { formatTelefono } from '../../../lib/telefono';
+import TelefonoInput from '../../../components/TelefonoInput';
 
 type Tab = 'pendientes' | 'recibidos' | 'entregados';
 
@@ -144,10 +146,10 @@ export default function UniformesPage() {
         <div className="mt-4 bg-white rounded-xl border border-gray-200 p-4 space-y-3">
           <h2 className="font-semibold">Nuevo pedido</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
+            <TelefonoInput
               placeholder="Telefono de contacto (si no esta registrado)"
               value={form.clienteTelefono}
-              onChange={(e) => setForm({ ...form, clienteTelefono: e.target.value })}
+              onChange={(digitos) => setForm({ ...form, clienteTelefono: digitos })}
               className="min-h-11 rounded-md border border-gray-300 px-3 text-sm"
             />
             {clienteEncontrado && <p className="text-xs text-green-700 self-center">Cliente encontrado: {clienteEncontrado.nombre}</p>}
@@ -256,7 +258,7 @@ export default function UniformesPage() {
                 <td>{p.nombreEspalda ?? '-'}</td>
                 <td>{p.tallaGuante ?? '-'}</td>
                 <td>{p.tallaBalon ?? '-'}</td>
-                <td>{p.cliente?.telefono ?? p.telefonoContacto ?? '-'}</td>
+                <td>{formatTelefono(p.cliente?.telefono ?? p.telefonoContacto) || '-'}</td>
                 {tab === 'pendientes' && (
                   <td className="print:hidden">
                     <label className="flex items-center gap-1.5 text-xs">

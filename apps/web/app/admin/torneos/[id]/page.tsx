@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { FormatoTorneo, EstadoTorneo, GatewayPago, EquipoDTO, PartidoDTO, PosicionDTO } from '@profutbol/shared-types';
 import { Trophy, WarningCircle } from '@phosphor-icons/react';
 import { ApiError, api, BracketResultado } from '../../../../lib/api-client';
+import { formatTelefono } from '../../../../lib/telefono';
+import TelefonoInput from '../../../../components/TelefonoInput';
 
 export default function AdminTorneoDetallePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -260,7 +262,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                 <tr key={e.id} className={`border-t border-gray-100 ${e.cancelado ? 'opacity-50' : ''}`}>
                   <td className="py-2">{e.nombre}</td>
                   <td className="py-2">{e.representanteNombre}</td>
-                  <td className="py-2">{e.representanteTelefono}</td>
+                  <td className="py-2">{formatTelefono(e.representanteTelefono)}</td>
                   <td className="py-2">{e.porteroNombre ?? '—'}</td>
                   <td className="py-2 text-center">
                     {e.cuotaPagada ? (
@@ -307,10 +309,9 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
           </label>
           <label className="space-y-1">
             <span className="block text-xs text-gray-500">Teléfono *</span>
-            <input
+            <TelefonoInput
               value={nuevoEquipo.representanteTelefono}
-              onChange={(e) => setNuevoEquipo({ ...nuevoEquipo, representanteTelefono: e.target.value })}
-              required
+              onChange={(digitos) => setNuevoEquipo({ ...nuevoEquipo, representanteTelefono: digitos })}
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
             />
           </label>

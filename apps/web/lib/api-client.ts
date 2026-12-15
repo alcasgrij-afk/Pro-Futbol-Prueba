@@ -297,7 +297,7 @@ export const api = {
   listarArbitros: (activo?: boolean) =>
     request<ArbitroDTO[]>(`/arbitros${activo !== undefined ? `?activo=${activo}` : ''}`),
 
-  crearArbitro: (datos: { nombre: string; telefono?: string }) =>
+  crearArbitro: (datos: { nombre: string; telefono: string; email?: string }) =>
     request<ArbitroDTO>('/arbitros', { method: 'POST', body: JSON.stringify(datos) }),
 
   actualizarArbitro: (id: string, datos: { nombre?: string; telefono?: string; activo?: boolean }) =>

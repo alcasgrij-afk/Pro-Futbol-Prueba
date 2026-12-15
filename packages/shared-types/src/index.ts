@@ -664,6 +664,7 @@ export interface ArbitroDTO {
   id: string;
   nombre: string;
   telefono?: string | null;
+  email?: string | null;
   activo: boolean;
   creadoEn: string;
 }

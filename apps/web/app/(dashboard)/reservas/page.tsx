@@ -5,6 +5,7 @@ import { EstadoReserva, FormaPago, GatewayPago, ReservaDTO } from '@profutbol/sh
 import { api, ApiError } from '../../../lib/api-client';
 import { hoyISOAnios } from '../../../lib/fechas';
 import { calcularStatsReservas, formatQ } from '../../../lib/reservas-stats';
+import { formatTelefono } from '../../../lib/telefono';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import DateStepper from '../../../components/DateStepper';
 import Skeleton from '../../../components/Skeleton';
@@ -248,7 +249,7 @@ export default function ReservasPage() {
                     <td className="px-4 py-2">{r.cancha?.nombre ?? '—'}</td>
                     <td className="px-4 py-2">
                       <div className="font-medium">{r.cliente?.nombre ?? '—'}</div>
-                      <div className="text-xs text-gray-600">{r.cliente?.telefono}</div>
+                      <div className="text-xs text-gray-600">{formatTelefono(r.cliente?.telefono)}</div>
                     </td>
                     <td className="px-4 py-2">
                       <span className="text-xs text-gray-500">{ETIQUETAS_FORMA[r.formaPago] ?? r.formaPago}</span>

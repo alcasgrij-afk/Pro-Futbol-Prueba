@@ -623,6 +623,7 @@ model Arbitro {
   id       String   @id @default(uuid())
   nombre   String
   telefono String?
+  email    String?
   activo   Boolean  @default(true)
   reportesPartido ReportePartido[]
   creadoEn DateTime @default(now())

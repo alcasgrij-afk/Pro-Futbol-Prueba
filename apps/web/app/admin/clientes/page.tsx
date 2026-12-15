@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RolUsuario, type ClienteListadoDTO } from '@profutbol/shared-types';
 import { ApiError, api, obtenerUsuario } from '../../../lib/api-client';
+import { formatTelefono } from '../../../lib/telefono';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import Skeleton from '../../../components/Skeleton';
+import TelefonoInput from '../../../components/TelefonoInput';
 
 const FORM_VACIO = { nombre: '', telefono: '', email: '', dpi: '' };
 
@@ -165,9 +167,9 @@ export default function ClientesPage() {
           </label>
           <label className="block text-xs font-medium text-gray-600">
             Teléfono
-            <input
+            <TelefonoInput
               value={form.telefono}
-              onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+              onChange={(digitos) => setForm({ ...form, telefono: digitos })}
               className="mt-1 w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy"
             />
           </label>
@@ -247,7 +249,7 @@ export default function ClientesPage() {
                       {c.dpi ? `DPI ${c.dpi}` : `Cliente desde ${new Date(c.creadoEn).toLocaleDateString('es-GT')}`}
                     </div>
                   </td>
-                  <td className="px-4 py-2">{c.telefono}</td>
+                  <td className="px-4 py-2">{formatTelefono(c.telefono)}</td>
                   <td className="px-4 py-2 text-gray-500">{c.email ?? '—'}</td>
                   <td className="px-4 py-2">{c.totalReservas}</td>
                   <td className="px-4 py-2">

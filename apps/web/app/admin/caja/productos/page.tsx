@@ -6,6 +6,7 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
 import { api, ApiError } from '../../../../lib/api-client';
 import { hoyISO } from '../../../../lib/fechas';
 import ReciboImprimible from '../../../../components/ReciboImprimible';
+import TelefonoInput from '../../../../components/TelefonoInput';
 
 const ETIQUETA_CATEGORIA: Record<ProductoCategoria, string> = {
   [ProductoCategoria.TIENDA]: 'Tienda',
@@ -454,10 +455,9 @@ export default function ProductosPage() {
                   </label>
                   <label className="block text-xs font-medium text-gray-600">
                     Teléfono
-                    <input
-                      type="tel"
+                    <TelefonoInput
                       value={clienteTelefono}
-                      onChange={(e) => setClienteTelefono(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                      onChange={setClienteTelefono}
                       className="mt-1 w-full min-h-10 rounded-md border border-gray-400 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy"
                     />
                   </label>

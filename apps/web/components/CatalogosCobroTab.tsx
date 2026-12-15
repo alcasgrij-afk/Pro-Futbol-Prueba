@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ArbitroDTO, ConceptoPagoDTO } from '@profutbol/shared-types';
 import { api, ApiError } from '../lib/api-client';
+import { formatTelefono } from '../lib/telefono';
+import TelefonoInput from './TelefonoInput';
 
 /**
  * Catalogos de los cobros manuales: arbitros y conceptos de pago. Es donde el
@@ -19,6 +21,7 @@ export default function CatalogosCobroTab() {
   const [error, setError] = useState<string | null>(null);
   const [nombreArbitro, setNombreArbitro] = useState('');
   const [telefonoArbitro, setTelefonoArbitro] = useState('');
+  const [emailArbitro, setEmailArbitro] = useState('');
   const [nombreConcepto, setNombreConcepto] = useState('');
   const [editando, setEditando] = useState<
     | { tipo: 'arbitro'; id: string; nombre: string }
@@ -67,26 +70,33 @@ export default function CatalogosCobroTab() {
             onChange={(e) => setNombreArbitro(e.target.value)}
             className="min-h-11 flex-1 min-w-[180px] rounded-md border border-gray-400 px-3 text-sm"
           />
-          <input
-            type="tel"
-            inputMode="numeric"
-            placeholder="Teléfono (opcional)"
+          <TelefonoInput
+            placeholder="Teléfono"
             value={telefonoArbitro}
-            onChange={(e) => setTelefonoArbitro(e.target.value.replace(/\D/g, '').slice(0, 8))}
+            onChange={setTelefonoArbitro}
             className="min-h-11 w-40 rounded-md border border-gray-400 px-3 text-sm"
+          />
+          <input
+            type="email"
+            placeholder="Email (opcional)"
+            value={emailArbitro}
+            onChange={(e) => setEmailArbitro(e.target.value)}
+            className="min-h-11 flex-1 min-w-[180px] rounded-md border border-gray-400 px-3 text-sm"
           />
           <button
             onClick={() =>
               ejecutar(async () => {
                 await api.crearArbitro({
                   nombre: nombreArbitro.trim(),
-                  ...(telefonoArbitro.trim() ? { telefono: telefonoArbitro.trim() } : {}),
+                  telefono: telefonoArbitro,
+                  ...(emailArbitro.trim() ? { email: emailArbitro.trim() } : {}),
                 });
                 setNombreArbitro('');
                 setTelefonoArbitro('');
+                setEmailArbitro('');
               })
             }
-            disabled={nombreArbitro.trim().length < 2}
+            disabled={nombreArbitro.trim().length < 2 || telefonoArbitro.length !== 8}
             className="min-h-11 px-4 bg-navy text-white rounded-md text-sm font-semibold disabled:opacity-50"
           >
             Agregar
@@ -123,7 +133,8 @@ export default function CatalogosCobroTab() {
                   <>
                     <span className={`flex-1 ${a.activo ? '' : 'text-gray-400 line-through'}`}>
                       {a.nombre}
-                      {a.telefono ? <span className="text-gray-500"> · {a.telefono}</span> : null}
+                      {a.telefono ? <span className="text-gray-500"> · {formatTelefono(a.telefono)}</span> : null}
+                      {a.email ? <span className="text-gray-500"> · {a.email}</span> : null}
                     </span>
                     <button
                       onClick={() => setEditando({ tipo: 'arbitro', id: a.id, nombre: a.nombre })}

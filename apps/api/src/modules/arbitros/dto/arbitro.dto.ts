@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CrearArbitroDto {
   @ApiProperty({ example: 'Carlos Ramirez' })
@@ -7,11 +7,15 @@ export class CrearArbitroDto {
   @MinLength(2)
   nombre: string;
 
-  @ApiPropertyOptional({ example: '55551234' })
-  @IsOptional()
+  @ApiProperty({ example: '55551234' })
   @IsString()
   @MinLength(8, { message: 'El telefono no parece valido.' })
-  telefono?: string;
+  telefono: string;
+
+  @ApiPropertyOptional({ example: 'carlos@example.com' })
+  @IsOptional()
+  @IsEmail({}, { message: 'El email no parece valido.' })
+  email?: string;
 }
 
 export class ActualizarArbitroDto {

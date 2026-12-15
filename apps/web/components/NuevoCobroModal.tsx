@@ -10,6 +10,7 @@ import {
   type TorneoDTO,
 } from '@profutbol/shared-types';
 import { api, ApiError, type PagoDetalle } from '../lib/api-client';
+import TelefonoInput from './TelefonoInput';
 
 /**
  * Cobro en sede de todo lo que NO es una reserva (las reservas se cobran solo
@@ -74,7 +75,7 @@ export default function NuevoCobroModal({
 
   const [arbitros, setArbitros] = useState<ArbitroDTO[] | null>(null);
   const [arbitroId, setArbitroId] = useState('');
-  const [nuevoArbitro, setNuevoArbitro] = useState<{ nombre: string; telefono: string } | null>(null);
+  const [nuevoArbitro, setNuevoArbitro] = useState<{ nombre: string; telefono: string; email: string } | null>(null);
   // Arbitraje atado a un torneo: la tarifa es fija (Torneo.tarifaArbitroQ) y se
   // multiplica por la cantidad de arbitros — no se escribe el monto a mano.
   const [torneos, setTorneos] = useState<TorneoDTO[]>([]);
@@ -168,7 +169,7 @@ export default function NuevoCobroModal({
     concepto?.kind === 'MENSUALIDAD'
       ? !!mensualidadSeleccionada
       : concepto?.kind === 'ARBITRO'
-        ? !!arbitroId || !!nuevoArbitro?.nombre.trim()
+        ? !!arbitroId || (!!nuevoArbitro?.nombre.trim() && nuevoArbitro.telefono.length === 8)
         : concepto?.kind === 'MANUAL';
 
   const puedeCobrar = !!concepto && referenciaLista && montoNumero > 0 && tarjetaValida && !cobrando;
@@ -199,7 +200,8 @@ export default function NuevoCobroModal({
       if (concepto.kind === 'ARBITRO' && nuevoArbitro?.nombre.trim()) {
         const creado = await api.crearArbitro({
           nombre: nuevoArbitro.nombre.trim(),
-          ...(nuevoArbitro.telefono.trim() ? { telefono: nuevoArbitro.telefono.trim() } : {}),
+          telefono: nuevoArbitro.telefono,
+          ...(nuevoArbitro.email.trim() ? { email: nuevoArbitro.email.trim() } : {}),
         });
         referenciaId = creado.id;
       }
@@ -358,7 +360,7 @@ export default function NuevoCobroModal({
                       </select>
                     </label>
                     <button
-                      onClick={() => setNuevoArbitro({ nombre: '', telefono: '' })}
+                      onClick={() => setNuevoArbitro({ nombre: '', telefono: '', email: '' })}
                       className="text-xs font-semibold text-navy hover:underline"
                     >
                       + Nuevo árbitro
@@ -379,14 +381,17 @@ export default function NuevoCobroModal({
                       onChange={(e) => setNuevoArbitro({ ...nuevoArbitro, nombre: e.target.value })}
                       className="w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
                     />
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      placeholder="Teléfono (opcional)"
+                    <TelefonoInput
+                      placeholder="Teléfono"
                       value={nuevoArbitro.telefono}
-                      onChange={(e) =>
-                        setNuevoArbitro({ ...nuevoArbitro, telefono: e.target.value.replace(/\D/g, '').slice(0, 8) })
-                      }
+                      onChange={(digitos) => setNuevoArbitro({ ...nuevoArbitro, telefono: digitos })}
+                      className="w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
+                    />
+                    <input
+                      type="email"
+                      placeholder="Email (opcional)"
+                      value={nuevoArbitro.email}
+                      onChange={(e) => setNuevoArbitro({ ...nuevoArbitro, email: e.target.value })}
                       className="w-full min-h-11 rounded-md border border-gray-400 px-3 text-sm"
                     />
                   </div>

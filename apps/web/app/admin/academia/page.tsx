@@ -8,8 +8,10 @@ import { Camera, CalendarBlank, Phone, TShirt, User, UserCircle, UsersFour, MapP
 import { AlumnoDTO } from '@profutbol/shared-types';
 import { ApiError, api } from '../../../lib/api-client';
 import { hoyISOAnios } from '../../../lib/fechas';
+import { formatTelefono } from '../../../lib/telefono';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import Skeleton from '../../../components/Skeleton';
+import TelefonoInput from '../../../components/TelefonoInput';
 
 const FORM_VACIO = {
   nombres: '',
@@ -332,7 +334,7 @@ function AcademiaContenido() {
                     </span>
                     <label className="flex-1">
                       <span className="block text-[11px] font-bold text-gray-500 tracking-wide">TELÉFONO DEL ENCARGADO *</span>
-                      <input value={form.encargadoTelefono} onChange={(e) => setForm({ ...form, encargadoTelefono: e.target.value })} className="w-full border-0 border-b border-gray-300 focus:border-navy focus:ring-0 px-0 py-1 text-sm font-semibold text-navy bg-transparent" />
+                      <TelefonoInput value={form.encargadoTelefono} onChange={(digitos) => setForm({ ...form, encargadoTelefono: digitos })} className="w-full border-0 border-b border-gray-300 focus:border-navy focus:ring-0 px-0 py-1 text-sm font-semibold text-navy bg-transparent" />
                     </label>
                   </div>
                   <div className="flex items-start gap-3">
@@ -379,7 +381,7 @@ function AcademiaContenido() {
               </label>
               <label className="space-y-1">
                 <span className="block text-sm text-gray-700">Teléfono *</span>
-                <input value={form.contactoEmergenciaTelefono} onChange={(e) => setForm({ ...form, contactoEmergenciaTelefono: e.target.value })} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                <TelefonoInput value={form.contactoEmergenciaTelefono} onChange={(digitos) => setForm({ ...form, contactoEmergenciaTelefono: digitos })} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
               </label>
             </div>
             <div className="space-y-2">
@@ -532,7 +534,7 @@ function AcademiaContenido() {
                         <td className="px-4 py-2 font-medium">{a.nombres} {a.apellidos}</td>
                         <td className="px-4 py-2">
                           {a.encargadoNombre}
-                          <div className="text-xs text-gray-500">{a.encargadoTelefono}</div>
+                          <div className="text-xs text-gray-500">{formatTelefono(a.encargadoTelefono)}</div>
                         </td>
                         <td className="px-4 py-2 text-right space-x-2 whitespace-nowrap">
                           <button onClick={() => iniciarEdicion(a)} className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-1 hover:bg-blue-100 transition active:scale-[0.98]">Editar</button>
