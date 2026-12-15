@@ -9,6 +9,42 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-15, panel /admin/usuarios: activar/desactivar, horario por día, auditoría)
+
+Pedido del admin: una forma de gestionar cuentas de staff (hasta ahora
+solo altas vía script de un solo uso), poder desactivarlas, restringir
+el acceso a ciertas horas, y ver una bitácora de qué hizo cada quien.
+
+- **`apps/api/src/modules/usuarios/`** (nuevo módulo, `@Roles(ADMIN)` a
+  nivel de controller): `GET /usuarios`, `POST /usuarios` (genera
+  password temporal random, se devuelve una sola vez en la respuesta,
+  nunca se puede volver a consultar), `PATCH /usuarios/:id`
+  (activo/rol/horarioAcceso), `GET /usuarios/actividad`.
+- **`Usuario.horarioAcceso`** (`Json?`, por día de semana — clave
+  `getDay()` 0-6, día ausente = sin restricción) y **`Usuario.ultimoLoginEn`**:
+  columnas aditivas, sin backfill. El chequeo (`horario-acceso.util.ts`,
+  `dentroDeHorarioAcceso`, soporta rangos que cruzan medianoche) se
+  engancha en los mismos 2 puntos donde ya se revisaba `activo`:
+  `AuthService.login` (bloquea el login) y `JwtStrategy.validate` (mata
+  una sesión ya viva en la siguiente request si el horario deja de
+  aplicar — no hace falta esperar a que expire el token; verificado en
+  vivo: desactivar a un usuario corta su sesión al toque).
+- **`RegistroActividad`** (tabla nueva) + **`ActividadInterceptor`**
+  global (`APP_INTERCEPTOR`): registra toda escritura
+  (POST/PATCH/PUT/DELETE) de cualquier usuario logueado, en cualquier
+  módulo. Los intentos de login se registran aparte en `AuthService`
+  (esa ruta es `@Public()`, no tiene `req.user` todavía) — solo cuando
+  el email ya resolvió a una cuenta real, no los emails inexistentes
+  (ya cubiertos por el throttle de `/auth/login`).
+- **Guard de auto-bloqueo**: un admin no puede modificar su propia
+  cuenta desde `PATCH /usuarios/:id` (400) — evita desactivarse o
+  sacarse el rol ADMIN a sí mismo sin forma de revertirlo. Cambio de
+  password propio sigue siendo por `/admin/perfil`.
+- Bug de monorepo encontrado de paso: `apps/api/node_modules/rxjs`
+  tenía una copia duplicada (7.8.1) distinta a la de la raíz (7.8.2),
+  rompía el typecheck del interceptor nuevo (choque nominal de tipos
+  rxjs); se borró la copia anidada, Node cae de vuelta a la de la raíz.
+
 ## Resuelto (2026-12-15, árbitro obligatorio+email, formato de teléfono, color F5/F7)
 
 - **Árbitro**: `CrearArbitroDto.telefono` pasa de opcional a obligatorio
@@ -1372,5 +1408,7 @@ verificación en browser.
 | Carga histórica Dic-2026 parte 2 (12/16-12/30) | Usuario reportó reservas del 12/16 y 12/18 faltantes; eran de otro archivo (`RESERVACIONES DICIEMBRE PARTE 2 2026.xls`, 12/15-12/30, no del ya importado); 12 `Reserva`+6 `Pago` nuevos, alquileres sin teléfono ahora con cliente placeholder (antes se descartaban), cierre de Navidad bloquea ambas canchas; bug real encontrado y corregido post-import: 3 teléfonos sintéticos colisionaban con clientes placeholder de Academia ya existentes | ✅ resuelto (2026-12-15, commit `b6db43a`): verificado contra producción; ver sección nueva "Resuelto (2026-12-15, carga histórica Dic-2026 parte 2: 12/16-12/30)" |
 
 | Árbitro obligatorio+email, formato de teléfono, color F5/F7 | Nombre+teléfono obligatorios para crear árbitro (antes teléfono opcional), email nuevo opcional; formato "XXXX-XXXX" unificado en toda la app (árbitros, clientes, academia, torneos, uniformes, recibo, resumen diario, caja, reservar) vía util+input compartidos nuevos; color teal/rose por cancha en el header de la grilla de `/admin/caja` | ✅ resuelto (2026-12-15, commit `fd6ca3e`): tsc+lint limpios (API+web), 248/248 tests API, build web 29/29 rutas; ver sección nueva "Resuelto (2026-12-15, árbitro obligatorio+email, formato de teléfono, color F5/F7)" |
+
+| Panel /admin/usuarios: activar/desactivar, horario por día, auditoría | Módulo nuevo `usuarios` (ADMIN-only): crear cuenta (password temporal, una sola vez), activar/desactivar (mata sesión viva al toque), horario de acceso por día de semana (cruza medianoche soportado), auto-bloqueo bloqueado (admin no puede tocar su propia cuenta); `RegistroActividad` + interceptor global audita toda escritura de cualquier usuario; bug de monorepo encontrado y corregido (rxjs duplicado en `apps/api/node_modules`) | ✅ resuelto (2026-12-15, commit `fc701a8`): 259/259 tests API, build web 30/30 rutas, verificado en vivo (crear/loguear/desactivar/401 inmediato/auto-bloqueo/bitácora, todo probado contra la API local real) |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
