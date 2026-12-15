@@ -8,9 +8,11 @@ describe('JugadoresService', () => {
     jugador: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn() },
   };
 
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
+
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new JugadoresService(mockPrisma as any);
+    service = new JugadoresService(mockPrisma as any, torneosService as any);
   });
 
   const dtoBase = { nombre: 'Juan Perez', dpi: '1234567890101', documentoIdUrl: 'https://blob/doc.jpg', esMenor: false };

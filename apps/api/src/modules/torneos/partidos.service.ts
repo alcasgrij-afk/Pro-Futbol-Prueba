@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { FormatoTorneo } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FixtureService, ResultadoAvanceBracket } from './fixture.service';
+import { TorneosService } from './torneos.service';
 
 interface GolDetalle {
   jugador: string;
@@ -23,6 +24,7 @@ export class PartidosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fixtureService: FixtureService,
+    private readonly torneosService: TorneosService,
   ) {}
 
   /**
@@ -34,6 +36,7 @@ export class PartidosService {
     const { partidoId, golesLocal, golesVisitante, penalesGanadorId, golesLocalDetalle, golesVisitanteDetalle } = input;
     const partido = await this.prisma.partido.findUnique({ where: { id: partidoId } });
     if (!partido) throw new NotFoundException('Partido no encontrado.');
+    await this.torneosService.asegurarEditable(partido.torneoId);
     if (golesLocal !== undefined && golesLocal < 0) {
       throw new BadRequestException('Los goles no pueden ser negativos.');
     }

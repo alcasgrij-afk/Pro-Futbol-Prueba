@@ -14,6 +14,7 @@ describe('EquiposService', () => {
   const pagosService = {
     crearPagoEquipo: jest.fn(),
   };
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
 
   const torneoLiga = {
     id: 't1',
@@ -25,7 +26,7 @@ describe('EquiposService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new EquiposService(mockPrisma as any, pagosService as any);
+    service = new EquiposService(mockPrisma as any, pagosService as any, torneosService as any);
   });
 
   const datosRepresentante = { representanteNombre: 'Juan Perez', representanteTelefono: '5555-1234' };

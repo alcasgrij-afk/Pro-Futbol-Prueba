@@ -10,10 +10,11 @@ describe('ReportesPartidoService', () => {
     reportePartido: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn() },
   };
   const pagosService = { cobrarConceptoPorCodigo: jest.fn() };
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new ReportesPartidoService(mockPrisma as any, pagosService as any);
+    service = new ReportesPartidoService(mockPrisma as any, pagosService as any, torneosService as any);
   });
 
   const dto = {

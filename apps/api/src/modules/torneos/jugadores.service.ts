@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { TorneosService } from './torneos.service';
 import { CrearJugadorInput, JugadorDTO } from '@profutbol/shared-types';
 
 /**
@@ -10,7 +11,10 @@ import { CrearJugadorInput, JugadorDTO } from '@profutbol/shared-types';
  */
 @Injectable()
 export class JugadoresService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly torneosService: TorneosService,
+  ) {}
 
   private aDTO(j: {
     id: string;
@@ -43,6 +47,7 @@ export class JugadoresService {
 
     const equipo = await this.prisma.equipo.findUnique({ where: { id: equipoId } });
     if (!equipo) throw new NotFoundException('Equipo no encontrado.');
+    await this.torneosService.asegurarEditable(equipo.torneoId);
 
     const duplicado = await this.prisma.jugador.findUnique({
       where: { torneoId_dpi: { torneoId: equipo.torneoId, dpi: dto.dpi } },

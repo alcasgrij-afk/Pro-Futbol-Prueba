@@ -78,5 +78,28 @@ describe('TorneosService', () => {
       mockPrisma.torneo.findUnique.mockResolvedValue({ id: 't1', estado: 'EN_CURSO' });
       await expect(service.cambiarEstado('t1', EstadoTorneo.INSCRIPCIONES_ABIERTAS)).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    it('lanza si el torneo ya esta FINALIZADO (no se puede cambiar su estado)', async () => {
+      mockPrisma.torneo.findUnique.mockResolvedValue({ id: 't1', estado: 'FINALIZADO' });
+      await expect(service.cambiarEstado('t1', EstadoTorneo.EN_CURSO)).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.torneo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('asegurarEditable', () => {
+    it('lanza si no existe', async () => {
+      mockPrisma.torneo.findUnique.mockResolvedValue(null);
+      await expect(service.asegurarEditable('x')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('lanza si el torneo esta FINALIZADO', async () => {
+      mockPrisma.torneo.findUnique.mockResolvedValue({ estado: 'FINALIZADO' });
+      await expect(service.asegurarEditable('t1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('no lanza para cualquier otro estado', async () => {
+      mockPrisma.torneo.findUnique.mockResolvedValue({ estado: 'EN_CURSO' });
+      await expect(service.asegurarEditable('t1')).resolves.toBeUndefined();
+    });
   });
 });

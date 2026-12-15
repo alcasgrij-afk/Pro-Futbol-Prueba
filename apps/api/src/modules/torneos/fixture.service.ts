@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { TorneosService } from './torneos.service';
 import { FormatoTorneo } from '@profutbol/shared-types';
 
 /** Partido con sus equipos resueltos, incluyendo el ganador por penales. */
@@ -87,10 +88,14 @@ export function generarRondaEliminatoria(
 
 @Injectable()
 export class FixtureService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly torneosService: TorneosService,
+  ) {}
 
   /** Genera el fixture del torneo (no-op si ya existe). Devuelve los partidos. */
   async generarFixture(torneoId: string) {
+    await this.torneosService.asegurarEditable(torneoId);
     const torneo = await this.prisma.torneo.findUnique({
       where: { id: torneoId },
       include: { equipos: true, partidos: true },

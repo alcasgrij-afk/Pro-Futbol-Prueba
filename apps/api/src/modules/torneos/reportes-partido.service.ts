@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PagosService } from '../pagos/pagos.service';
+import { TorneosService } from './torneos.service';
 import { CrearReportePartidoInput, ReportePartidoDTO } from '@profutbol/shared-types';
 
 /**
@@ -14,6 +15,7 @@ export class ReportesPartidoService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pagosService: PagosService,
+    private readonly torneosService: TorneosService,
   ) {}
 
   private aDTO(r: {
@@ -45,6 +47,7 @@ export class ReportesPartidoService {
   async crear(dto: CrearReportePartidoInput): Promise<ReportePartidoDTO> {
     const partido = await this.prisma.partido.findUnique({ where: { id: dto.partidoId } });
     if (!partido) throw new NotFoundException('Partido no encontrado.');
+    await this.torneosService.asegurarEditable(partido.torneoId);
 
     const equipo = await this.prisma.equipo.findUnique({ where: { id: dto.equipoId } });
     if (!equipo || equipo.torneoId !== partido.torneoId) {

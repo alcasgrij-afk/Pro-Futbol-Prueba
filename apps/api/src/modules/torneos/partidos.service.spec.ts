@@ -8,10 +8,11 @@ describe('PartidosService', () => {
     torneo: { findUnique: jest.fn() },
   };
   const mockFixtureService = { generarRondaSiguiente: jest.fn() };
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new PartidosService(mockPrisma as any, mockFixtureService as any);
+    service = new PartidosService(mockPrisma as any, mockFixtureService as any, torneosService as any);
   });
 
   it('lanza si partido no existe', async () => {

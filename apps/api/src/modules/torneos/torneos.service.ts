@@ -102,9 +102,26 @@ export class TorneosService {
     const torneo = await this.prisma.torneo.findUnique({ where: { id } });
     if (!torneo) throw new NotFoundException('Torneo no encontrado.');
     if (torneo.estado === estado) return this.aDTO(torneo, 0);
+    if (torneo.estado === 'FINALIZADO') {
+      throw new BadRequestException('Este torneo ya esta finalizado; no se puede cambiar su estado.');
+    }
     if (estado === 'INSCRIPCIONES_ABIERTAS' && torneo.estado === 'EN_CURSO') {
       throw new BadRequestException('No se puede reabrir inscripciones de un torneo en curso.');
     }
     return this.prisma.torneo.update({ where: { id }, data: { estado } }).then((t) => this.aDTO(t, 0));
+  }
+
+  /**
+   * Guard reusado por el resto del modulo (equipos, partidos, jugadores,
+   * reportes, apelaciones): una vez FINALIZADO, el torneo queda de solo
+   * lectura — nada que lo toque (directa o indirectamente via equipo/partido)
+   * puede seguir mutando datos.
+   */
+  async asegurarEditable(torneoId: string): Promise<void> {
+    const torneo = await this.prisma.torneo.findUnique({ where: { id: torneoId }, select: { estado: true } });
+    if (!torneo) throw new NotFoundException('Torneo no encontrado.');
+    if (torneo.estado === EstadoTorneo.FINALIZADO) {
+      throw new BadRequestException('Este torneo ya esta finalizado; no se pueden hacer mas cambios.');
+    }
   }
 }

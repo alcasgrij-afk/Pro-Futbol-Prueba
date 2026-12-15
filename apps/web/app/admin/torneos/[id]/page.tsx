@@ -189,6 +189,10 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
   if (!torneo) return <div className="p-8 text-gray-500">Cargando...</div>;
 
   const esElim = torneo.formato === FormatoTorneo.ELIMINACION_DIRECTA;
+  // Torneo finalizado = de solo lectura: ni el backend deja mutar nada mas
+  // (TorneosService.asegurarEditable), esto solo oculta/deshabilita los
+  // controles para que no se vea editable en pantalla.
+  const finalizado = torneo.estado === EstadoTorneo.FINALIZADO;
 
   // Selector de "ganador por penales": aparece cuando hay empate (jugado o en la entrada).
   const selectPenales = (p: PartidoDTO) => (
@@ -217,7 +221,8 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
           <select
             value={torneo.estado}
             onChange={(e) => cambiarEstado(e.target.value as EstadoTorneo)}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            disabled={finalizado}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm disabled:opacity-50"
           >
             <option value={EstadoTorneo.PROXIMO}>Próximo</option>
             <option value={EstadoTorneo.INSCRIPCIONES_ABIERTAS}>Inscripciones abiertas</option>
@@ -228,6 +233,11 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
         </div>
       </div>
 
+      {finalizado && (
+        <div className="bg-gray-100 border border-gray-300 text-gray-700 rounded-lg p-3 text-sm">
+          Este torneo ya está finalizado: queda de solo lectura, no se pueden hacer más cambios (equipos, fixture, resultados, jugadores, reportes ni apelaciones).
+        </div>
+      )}
       {campeon && (
         <div className="bg-yellow-400 text-navy rounded-lg p-3 font-semibold flex items-center gap-2">
           <Trophy size={18} weight="fill" className="shrink-0" aria-hidden />
@@ -275,6 +285,8 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                     <td className="py-2 text-center">
                       {e.cancelado ? (
                         <span className="text-xs text-gray-500">Cancelada</span>
+                      ) : finalizado ? (
+                        <span className="text-xs text-gray-400">—</span>
                       ) : (
                         <button onClick={() => cancelarEquipo(e.id)} className="text-xs text-red-600 underline">
                           Cancelar
@@ -288,6 +300,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
           </table></div>
         )}
 
+        {!finalizado && (
         <form onSubmit={agregarEquipo} className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap items-end gap-3">
           <label className="space-y-1">
             <span className="block text-xs text-gray-500">Nombre del equipo *</span>
@@ -328,12 +341,13 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
           </button>
           {msgEquipo && <p className="text-sm text-gray-600 w-full">{msgEquipo}</p>}
         </form>
+        )}
       </section>
 
       <section className="bg-white border border-gray-200 rounded-lg shadow-sm p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Fixture</h2>
-          <button onClick={generarFixture} disabled={partidos.length > 0} className="px-3 py-1 text-sm bg-navy text-white rounded-md transition-transform active:scale-[0.98] disabled:opacity-50">
+          <button onClick={generarFixture} disabled={partidos.length > 0 || finalizado} className="px-3 py-1 text-sm bg-navy text-white rounded-md transition-transform active:scale-[0.98] disabled:opacity-50">
             Generar fixture
           </button>
         </div>
@@ -360,7 +374,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                       <span className="flex-1 text-center">
                         {!p.jugado ? 'Por jugar' : `${p.golesLocal} - ${p.golesVisitante}${empateJugado ? ' (empate)' : ''}`}
                       </span>
-                      {empateJugado && (
+                      {empateJugado && !finalizado && (
                         <span className="flex items-center gap-2">
                           {selectPenales(p)}
                           <button
@@ -372,7 +386,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                           </button>
                         </span>
                       )}
-                      {!p.jugado && (
+                      {!p.jugado && !finalizado && (
                         <div className="flex items-center gap-2">
                           <input
                             type="number"
@@ -403,7 +417,7 @@ export default function AdminTorneoDetallePage({ params }: { params: Promise<{ i
                         </div>
                       )}
                     </div>
-                    {!p.jugado && mostrarGoleadores[p.id] && (
+                    {!p.jugado && !finalizado && mostrarGoleadores[p.id] && (
                       <div className="bg-white border border-gray-200 rounded px-3 py-2 grid sm:grid-cols-2 gap-3 text-xs">
                         {(['local', 'visitante'] as const).map((lado) => (
                           <div key={lado} className="space-y-1">

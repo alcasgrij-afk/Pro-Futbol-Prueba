@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ApelacionDTO, CrearApelacionInput, EstadoApelacion } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PagosService } from '../pagos/pagos.service';
+import { TorneosService } from './torneos.service';
 
 /**
  * Apelacion de un equipo (Fase 8). La tarifa (ConceptoPago.codigo=APELACION)
@@ -12,6 +13,7 @@ export class ApelacionesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pagosService: PagosService,
+    private readonly torneosService: TorneosService,
   ) {}
 
   private aDTO(a: any): ApelacionDTO {
@@ -28,6 +30,7 @@ export class ApelacionesService {
   async presentar(dto: CrearApelacionInput): Promise<ApelacionDTO> {
     const equipo = await this.prisma.equipo.findUnique({ where: { id: dto.equipoId } });
     if (!equipo) throw new NotFoundException('Equipo no encontrado.');
+    await this.torneosService.asegurarEditable(equipo.torneoId);
 
     const apelacion = await this.prisma.apelacion.create({
       data: { equipoId: dto.equipoId, partidoId: dto.partidoId, motivo: dto.motivo },
@@ -39,8 +42,9 @@ export class ApelacionesService {
   }
 
   async resolver(id: string, estado: EstadoApelacion.APROBADA | EstadoApelacion.RECHAZADA): Promise<ApelacionDTO> {
-    const apelacion = await this.prisma.apelacion.findUnique({ where: { id } });
+    const apelacion = await this.prisma.apelacion.findUnique({ where: { id }, include: { equipo: true } });
     if (!apelacion) throw new NotFoundException('Apelacion no encontrada.');
+    await this.torneosService.asegurarEditable(apelacion.equipo.torneoId);
     const actualizada = await this.prisma.apelacion.update({ where: { id }, data: { estado } });
     return this.aDTO(actualizada);
   }

@@ -3,6 +3,7 @@ import { EstadoPago, FormatoTorneo, TipoPagoReferencia } from '@prisma/client';
 import { GatewayPago } from '@profutbol/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PagosService } from '../pagos/pagos.service';
+import { TorneosService } from './torneos.service';
 import { EquipoDTO, EstadoCuentaEquipoDTO } from '@profutbol/shared-types';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class EquiposService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pagosService: PagosService,
+    private readonly torneosService: TorneosService,
   ) {}
 
   private aDTO(e: { id: string; torneoId: string; nombre: string; representanteNombre: string; representanteTelefono: string; porteroNombre: string | null; cancelado: boolean; creadoEn: Date }, cuotaPagada: boolean): EquipoDTO {
@@ -147,6 +149,7 @@ export class EquiposService {
   async cancelarInscripcion(equipoId: string, dto: { metodoPago: GatewayPago.EFECTIVO | GatewayPago.TARJETA; nota?: string }) {
     const equipo = await this.prisma.equipo.findUnique({ where: { id: equipoId }, include: { torneo: true } });
     if (!equipo) throw new NotFoundException('Equipo no encontrado.');
+    await this.torneosService.asegurarEditable(equipo.torneoId);
     if (equipo.torneo.formato !== FormatoTorneo.RELAMPAGO) {
       throw new BadRequestException('Solo se puede cancelar la inscripcion en torneos relampago.');
     }

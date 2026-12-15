@@ -14,9 +14,11 @@ describe('FixtureService', () => {
     },
   };
 
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
+
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new FixtureService(mockPrisma as any);
+    service = new FixtureService(mockPrisma as any, torneosService as any);
   });
 
   describe('generarRondasLiga (pure)', () => {

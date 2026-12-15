@@ -9,10 +9,11 @@ describe('ApelacionesService', () => {
     apelacion: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn(), findMany: jest.fn() },
   };
   const pagosService = { cobrarConceptoPorCodigo: jest.fn() };
+  const torneosService = { asegurarEditable: jest.fn().mockResolvedValue(undefined) };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new ApelacionesService(mockPrisma as any, pagosService as any);
+    service = new ApelacionesService(mockPrisma as any, pagosService as any, torneosService as any);
   });
 
   describe('presentar', () => {
@@ -41,7 +42,7 @@ describe('ApelacionesService', () => {
     });
 
     it('actualiza el estado', async () => {
-      mockPrisma.apelacion.findUnique.mockResolvedValue({ id: 'ap1' });
+      mockPrisma.apelacion.findUnique.mockResolvedValue({ id: 'ap1', equipo: { torneoId: 't1' } });
       mockPrisma.apelacion.update.mockResolvedValue({
         id: 'ap1', equipoId: 'e1', partidoId: null, motivo: 'x', estado: EstadoApelacion.APROBADA, creadoEn: new Date(),
       });

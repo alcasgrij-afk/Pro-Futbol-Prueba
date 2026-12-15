@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from 'react';
 import Link from 'next/link';
-import { EstadoApelacion, type ApelacionDTO, type ArbitroDTO, type EquipoDTO, type JugadorDTO, type PartidoDTO } from '@profutbol/shared-types';
+import { EstadoApelacion, EstadoTorneo, type ApelacionDTO, type ArbitroDTO, type EquipoDTO, type JugadorDTO, type PartidoDTO } from '@profutbol/shared-types';
 import { ApiError, api } from '../../../../../lib/api-client';
 
 /**
@@ -15,10 +15,17 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
   const [partidos, setPartidos] = useState<PartidoDTO[]>([]);
   const [arbitros, setArbitros] = useState<ArbitroDTO[]>([]);
   const [error, setError] = useState('');
+  const [finalizado, setFinalizado] = useState(false);
 
   useEffect(() => {
     api.listarEquiposDeTorneo(id).then(setEquipos).catch((e) => setError(e.message));
-    api.obtenerTorneo(id).then((t) => setPartidos(t.partidos)).catch(() => {});
+    api
+      .obtenerTorneo(id)
+      .then((t) => {
+        setPartidos(t.partidos);
+        setFinalizado(t.estado === EstadoTorneo.FINALIZADO);
+      })
+      .catch(() => {});
     api.listarArbitros(true).then(setArbitros).catch(() => setArbitros([]));
   }, [id]);
 
@@ -165,6 +172,11 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
         </Link>
         <h1 className="text-2xl font-bold mt-1">Jugadores, reportes y apelaciones</h1>
         {error && <p className="text-red-600 text-sm">{error}</p>}
+        {finalizado && (
+          <div className="mt-3 bg-gray-100 border border-gray-300 text-gray-700 rounded-lg p-3 text-sm">
+            Este torneo ya está finalizado: de solo lectura, no se pueden registrar jugadores, reportes ni apelaciones nuevas.
+          </div>
+        )}
       </div>
 
       <section className="print:hidden bg-white border border-gray-200 rounded-lg shadow-sm p-6 space-y-4">
@@ -189,6 +201,7 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
               </ul>
             )}
 
+            {!finalizado && (
             <form onSubmit={registrarJugador} className="flex flex-wrap items-end gap-3 pt-3 border-t border-gray-100">
               <label className="space-y-1">
                 <span className="block text-xs text-gray-500">Nombre *</span>
@@ -221,12 +234,14 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
               </button>
               {msgJugador && <p className="text-sm text-gray-600 w-full">{msgJugador}</p>}
             </form>
+            )}
           </>
         )}
       </section>
 
       <section className="print:hidden bg-white border border-gray-200 rounded-lg shadow-sm p-6 space-y-4">
         <h2 className="font-semibold">Reporte de partido (arbitro)</h2>
+        {!finalizado && (
         <form onSubmit={crearReporte} className="flex flex-wrap items-end gap-3">
           <label className="space-y-1">
             <span className="block text-xs text-gray-500">Partido *</span>
@@ -281,6 +296,7 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
           </button>
           {msgReporte && <p className="text-sm text-gray-600 w-full">{msgReporte}</p>}
         </form>
+        )}
       </section>
 
       <section className="print:hidden bg-white border border-gray-200 rounded-lg shadow-sm p-6 space-y-4">
@@ -299,7 +315,7 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
                 {apelaciones.map((a) => (
                   <li key={a.id} className="py-2 flex items-center justify-between gap-3">
                     <span>{a.motivo} — <span className="font-semibold">{a.estado}</span></span>
-                    {a.estado === EstadoApelacion.PENDIENTE && (
+                    {a.estado === EstadoApelacion.PENDIENTE && !finalizado && (
                       <span className="flex gap-2 shrink-0">
                         <button onClick={() => resolver(a.id, EstadoApelacion.APROBADA)} className="text-xs text-green-700 underline">Aprobar</button>
                         <button onClick={() => resolver(a.id, EstadoApelacion.RECHAZADA)} className="text-xs text-red-700 underline">Rechazar</button>
@@ -309,6 +325,7 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
                 ))}
               </ul>
             )}
+            {!finalizado && (
             <form onSubmit={presentarApelacion} className="flex flex-wrap items-end gap-3 pt-3 border-t border-gray-100">
               <label className="flex-1 min-w-[260px] space-y-1">
                 <span className="block text-xs text-gray-500">Motivo *</span>
@@ -319,6 +336,7 @@ export default function ReportesTorneoPage({ params }: { params: Promise<{ id: s
               </button>
               {msgApelacion && <p className="text-sm text-gray-600 w-full">{msgApelacion}</p>}
             </form>
+            )}
           </>
         )}
       </section>
