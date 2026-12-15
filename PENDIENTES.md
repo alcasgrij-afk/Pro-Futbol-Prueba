@@ -9,6 +9,31 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-15, árbitro obligatorio+email, formato de teléfono, color F5/F7)
+
+- **Árbitro**: `CrearArbitroDto.telefono` pasa de opcional a obligatorio
+  (nombre ya lo era); se agrega `email` opcional (columna aditiva en
+  `Arbitro`, sin backfill — migración `20261215120000_arbitro_email`).
+  Ambos puntos donde se da de alta un árbitro (`CatalogosCobroTab.tsx` y
+  el "+ Nuevo árbitro" de `NuevoCobroModal.tsx`) ahora exigen el
+  teléfono y ofrecen el email.
+- **Formato de teléfono unificado** (`XXXX-XXXX`, 8 dígitos) en toda la
+  app vía un util compartido nuevo (`apps/web/lib/telefono.ts`,
+  `formatTelefono`) y un input reusable (`TelefonoInput.tsx`) — antes
+  cada pantalla lo mostraba/capturaba distinto (algunas con guion
+  inline duplicado 3 veces, otras sin guion, otras sin siquiera
+  restringir a dígitos). Tocados: árbitros, clientes, academia
+  (encargado/emergencia), equipos de torneo, pedidos de uniforme,
+  recibo impreso, resumen diario, caja, reservar.
+  - Bug real encontrado por el propio self-check del util: con más de 8
+    dígitos (ej. un teléfono guardado con código de país "+502") tomaba
+    los primeros 8 en vez de los últimos 8, agrupando mal. Corregido
+    antes de commitear.
+- **Color F5 vs F7** en la grilla de `/admin/caja`: header de columna
+  con acento teal (F5) / rose (F7) — colores elegidos para no chocar
+  con los ya usados por estado/tipo de reserva. No se tocó
+  `WeekDatePicker.tsx` (público): ya separa canchas en tarjetas propias.
+
 ## Resuelto (2026-12-15, carga histórica Dic-2026 parte 2: 12/16-12/30)
 
 El usuario reportó que faltaban reservas del 12/16 y 12/18 "del excel" —
@@ -1345,5 +1370,7 @@ verificación en browser.
 | Caja: horario 05:00-23:00, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026 | Canchas abiertas 5am-11pm todos los días; `RolUsuario.RECEPCION` nuevo ("Alexis") sin acceso a Inventario (ahora ADMIN-only); grilla de Caja con selección por arrastre (horaInicio+duración de una vez) resaltada mientras el panel de cobro está abierto, seleccionable incluso en horas ya pasadas de hoy (solo para el cobro en sede, staff); horario público de finde con corte 13:00-16:00 → WhatsApp; 22 reservaciones históricas de diciembre 2026 importadas desde un .xls viejo | ✅ resuelto (2026-12-14, commits `ed1f678`/`e7168f6`/`0f973ee`/`5342ece`): build+lint limpios (API+web, 29/29 rutas); ver sección nueva "Resuelto (2026-12-14, Caja: horario completo, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026)" |
 
 | Carga histórica Dic-2026 parte 2 (12/16-12/30) | Usuario reportó reservas del 12/16 y 12/18 faltantes; eran de otro archivo (`RESERVACIONES DICIEMBRE PARTE 2 2026.xls`, 12/15-12/30, no del ya importado); 12 `Reserva`+6 `Pago` nuevos, alquileres sin teléfono ahora con cliente placeholder (antes se descartaban), cierre de Navidad bloquea ambas canchas; bug real encontrado y corregido post-import: 3 teléfonos sintéticos colisionaban con clientes placeholder de Academia ya existentes | ✅ resuelto (2026-12-15, commit `b6db43a`): verificado contra producción; ver sección nueva "Resuelto (2026-12-15, carga histórica Dic-2026 parte 2: 12/16-12/30)" |
+
+| Árbitro obligatorio+email, formato de teléfono, color F5/F7 | Nombre+teléfono obligatorios para crear árbitro (antes teléfono opcional), email nuevo opcional; formato "XXXX-XXXX" unificado en toda la app (árbitros, clientes, academia, torneos, uniformes, recibo, resumen diario, caja, reservar) vía util+input compartidos nuevos; color teal/rose por cancha en el header de la grilla de `/admin/caja` | ✅ resuelto (2026-12-15, commit `fd6ca3e`): tsc+lint limpios (API+web), 248/248 tests API, build web 29/29 rutas; ver sección nueva "Resuelto (2026-12-15, árbitro obligatorio+email, formato de teléfono, color F5/F7)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
