@@ -9,6 +9,39 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-15, carga histórica Dic-2026 parte 2: 12/16-12/30)
+
+El usuario reportó que faltaban reservas del 12/16 y 12/18 "del excel" —
+el archivo validado el 2026-12-14 (`RESERVACIONES DICIEMBRE 2026.xls`)
+solo cubre 12/01-12/13 (reconfirmado con un re-parseo completo, 0 filas
+fuera de ese rango). El archivo correcto era otro:
+`RESERVACIONES DICIEMBRE PARTE 2 2026.xls`, cubre 12/15-12/30.
+
+- **`apps/api/prisma/importar-reservaciones-dic2026-parte2.ts`** (nuevo,
+  mismo patrón que el script del 12-14): 12 `Reserva` (10 eventos + el
+  cierre de Navidad duplicado en ambas canchas) + 6 `Pago` `COMPLETADO`.
+  A diferencia del primer lote estas fechas **no son todas pasadas**
+  (hoy es 2026-12-15), así que el check de idempotencia se amplió de
+  "fila idéntica" a "cualquier traslape de horario en esa cancha+fecha
+  con una reserva activa" — por si ya existía algo reservado en vivo.
+- **Decisión nueva vs. el lote 1**: varios alquileres del archivo no
+  tenían teléfono (`ASOFUT`, `BI`, `JOSUE DONIS`, `LUIS RODRIGUEZ`,
+  `AGUSTIN MAZIERO`) — justo los que el usuario reportó como faltantes.
+  Esta vez, por pedido explícito, se importan igual con un cliente
+  placeholder de teléfono sintético reservado (en vez de descartarse,
+  que era la regla del lote 1).
+- **Bug real encontrado post-import**: 3 de los teléfonos sintéticos
+  elegidos (`00000007`/`09`/`11`) ya pertenecían a clientes placeholder
+  de Academia (`Academia U-7/U-9/U-11`); el `upsert` por teléfono no
+  falló, solo reusó ese cliente existente — las 3 reservas de
+  ASOFUT/JOSUE DONIS/AGUSTIN MAZIERO quedaron con el nombre de un
+  alumno de academia en vez de un cliente nuevo. Detectado al verificar
+  contra producción, corregido ahí (reclienteId de esas 3 reservas a
+  clientes nuevos con teléfonos `00000012`/`14`/`15`, sin colisión) y en
+  el script para futuras referencias.
+- NAVIDAD (25/12, 08:00-23:00) bloquea **ambas** canchas (cierre de
+  local, no un alquiler que compite por una sola cancha).
+
 ## Resuelto (2026-12-14, Caja: horario completo, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026)
 
 Seguido de la Fase 8, sin checklist formal del cliente — pedidos puntuales
@@ -1311,5 +1344,7 @@ verificación en browser.
 | Checklist de requerimientos del cliente — Torneos/Reportes/Academia (Fase 8) | Torneo `RELAMPAGO` + cancelación/reembolso de inscripción; `tarifaArbitroQ` por torneo; capitán→representante (obligatorios); `ConceptoPago.montoQ` fijo (tarjetas/apelación); modelos nuevos `Jugador` (DPI único por torneo + documentación), `ReportePartido` (cobra tarjetas automático), `Apelacion` (cobra al presentar); `Partido.horaInicio` + impresión filtrada por torneo/franja; subida a Vercel Blob (`@vercel/blob`); `Alumno.tipoSangre`/`contactoAgregadoWhatsapp` | ✅ resuelto (2026-12-05, commit `3af821b`): 246/246 tests relevantes (245 pasan + 1 falla preexistente no relacionada), build+lint limpios (API+web, 30/30 rutas); fixes de seguridad en la misma sesión (IDOR en registro de jugadores y subida sin auth, ambos corregidos a ADMIN/RECEPCION; allowlist de `contentType` + límite de tamaño + sanitización de nombre de archivo en el upload); ✅ `BLOB_READ_WRITE_TOKEN` creado (Vercel Blob store `profutbol-blob`) y configurado en el env group de Render, deploy `live` confirmado (2026-12-05) — ⚠️ prueba end-to-end real de `POST /torneos/uploads` pendiente, a cargo del usuario; ✅ migración `20261205120000_torneos_reportes_academia` confirmada aplicada en producción; ⚠️ `@vercel/blob` trajo una vulnerabilidad `zod` alta sin fix disponible (vía `@vercel/oidc`, no afecta la subida en sí); ver sección nueva "Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)" |
 
 | Caja: horario 05:00-23:00, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026 | Canchas abiertas 5am-11pm todos los días; `RolUsuario.RECEPCION` nuevo ("Alexis") sin acceso a Inventario (ahora ADMIN-only); grilla de Caja con selección por arrastre (horaInicio+duración de una vez) resaltada mientras el panel de cobro está abierto, seleccionable incluso en horas ya pasadas de hoy (solo para el cobro en sede, staff); horario público de finde con corte 13:00-16:00 → WhatsApp; 22 reservaciones históricas de diciembre 2026 importadas desde un .xls viejo | ✅ resuelto (2026-12-14, commits `ed1f678`/`e7168f6`/`0f973ee`/`5342ece`): build+lint limpios (API+web, 29/29 rutas); ver sección nueva "Resuelto (2026-12-14, Caja: horario completo, drag-select, cajero Alexis, Inventario admin-only, carga histórica Dic-2026)" |
+
+| Carga histórica Dic-2026 parte 2 (12/16-12/30) | Usuario reportó reservas del 12/16 y 12/18 faltantes; eran de otro archivo (`RESERVACIONES DICIEMBRE PARTE 2 2026.xls`, 12/15-12/30, no del ya importado); 12 `Reserva`+6 `Pago` nuevos, alquileres sin teléfono ahora con cliente placeholder (antes se descartaban), cierre de Navidad bloquea ambas canchas; bug real encontrado y corregido post-import: 3 teléfonos sintéticos colisionaban con clientes placeholder de Academia ya existentes | ✅ resuelto (2026-12-15, commit `b6db43a`): verificado contra producción; ver sección nueva "Resuelto (2026-12-15, carga histórica Dic-2026 parte 2: 12/16-12/30)" |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
