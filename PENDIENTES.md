@@ -110,10 +110,9 @@ pantalla (`/admin/caja`) y el mismo backend de reservas.
   `canchas`/`chat`/`reservas`/`pagos`/`items-equipo`/
   `movimientos-inventario` en verde en cada paso; build+lint limpios en
   API y web (29/29 rutas).
-- **⚠️ Nota abierta, no resuelta en esta sesión:** `/admin/caja` tiene
-  `DateStepper min={hoyISO()}`, así que hoy no se puede navegar ahí para
-  *ver* diciembre 1-13 en el grid (sí existen en la base y en reportes).
-  Si se quiere también poder verlas ahí, es un cambio de UI aparte.
+- `/admin/caja` tiene `DateStepper min={hoyISO()}`: por diseño no deja
+  navegar el grid a fechas pasadas (solo UI — las reservas pasadas sí
+  existen en la base y en reportes). No es un pendiente.
 
 ## Resuelto (2026-12-05, checklist cliente: Torneos/Reportes/Academia — Fase 8)
 
