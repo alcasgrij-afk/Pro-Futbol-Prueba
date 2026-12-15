@@ -9,6 +9,32 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-15, torneo FINALIZADO queda de solo lectura)
+
+Pedido: una vez que un torneo pasa a estado FINALIZADO, que no se pueda
+seguir cambiando nada en él (ni manualmente ni accidentalmente).
+
+- **`TorneosService.asegurarEditable(torneoId)`** (nuevo, reusado — no
+  reinventado por módulo): lanza si el torneo está FINALIZADO. Se llama
+  desde todo lo que mutaba datos de un torneo, directa o
+  indirectamente vía equipo/partido: `EquiposService.cancelarInscripcion`,
+  `FixtureService.generarFixture`, `PartidosService.capturarResultado`,
+  `JugadoresService.registrar`, `ReportesPartidoService.crear`,
+  `ApelacionesService.presentar`/`resolver`. (`EquiposService.inscribir`
+  ya quedaba bloqueado de antes, sin cambios: exige
+  `INSCRIPCIONES_ABIERTAS`, que un torneo FINALIZADO nunca tiene.)
+- **`TorneosService.cambiarEstado`**: un torneo FINALIZADO ya no puede
+  moverse a ningún otro estado (antes solo bloqueaba reabrir
+  inscripciones de un torneo EN_CURSO).
+- Front (`/admin/torneos/[id]` y su página de reportes/apelaciones):
+  oculta formularios y botones de edición cuando el torneo está
+  finalizado, con un aviso explicando por qué — solo UI, el backend ya
+  es la barrera real.
+- Verificado en vivo contra la API local (no solo mocks): crear
+  torneo → finalizar → generar fixture y cambiar estado dan 400 "ya
+  esta finalizado" (antes de finalizar, fallaban por otras razones
+  normales, ej. "faltan equipos").
+
 ## Resuelto (2026-12-15, panel /admin/usuarios: activar/desactivar, horario por día, auditoría)
 
 Pedido del admin: una forma de gestionar cuentas de staff (hasta ahora
@@ -1410,5 +1436,7 @@ verificación en browser.
 | Árbitro obligatorio+email, formato de teléfono, color F5/F7 | Nombre+teléfono obligatorios para crear árbitro (antes teléfono opcional), email nuevo opcional; formato "XXXX-XXXX" unificado en toda la app (árbitros, clientes, academia, torneos, uniformes, recibo, resumen diario, caja, reservar) vía util+input compartidos nuevos; color teal/rose por cancha en el header de la grilla de `/admin/caja` | ✅ resuelto (2026-12-15, commit `fd6ca3e`): tsc+lint limpios (API+web), 248/248 tests API, build web 29/29 rutas; ver sección nueva "Resuelto (2026-12-15, árbitro obligatorio+email, formato de teléfono, color F5/F7)" |
 
 | Panel /admin/usuarios: activar/desactivar, horario por día, auditoría | Módulo nuevo `usuarios` (ADMIN-only): crear cuenta (password temporal, una sola vez), activar/desactivar (mata sesión viva al toque), horario de acceso por día de semana (cruza medianoche soportado), auto-bloqueo bloqueado (admin no puede tocar su propia cuenta); `RegistroActividad` + interceptor global audita toda escritura de cualquier usuario; bug de monorepo encontrado y corregido (rxjs duplicado en `apps/api/node_modules`) | ✅ resuelto (2026-12-15, commit `fc701a8`): 259/259 tests API, build web 30/30 rutas, verificado en vivo (crear/loguear/desactivar/401 inmediato/auto-bloqueo/bitácora, todo probado contra la API local real) |
+
+| Torneo FINALIZADO queda de solo lectura | `TorneosService.asegurarEditable` nuevo, llamado desde cancelar equipo/generar fixture/capturar resultado/registrar jugador/crear reporte/apelaciones; `cambiarEstado` ya no deja mover un torneo FINALIZADO a otro estado; front oculta formularios de edición cuando el torneo está finalizado | ✅ resuelto (2026-12-15, commit `fa4b397`): 263/263 tests API, build web 30/30 rutas, verificado en vivo contra la API local (fixture/estado dan 400 tras finalizar) |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
