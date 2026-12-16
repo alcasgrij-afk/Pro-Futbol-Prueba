@@ -9,6 +9,41 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-16, incidente: /admin/usuarios devolvía 404 en producción — rxjs duplicado rompía el build de Render)
+
+Reporte: "la parte de usuarios no carga". Diagnóstico con evidencia
+directa (no memoria): `prisma migrate status` contra la DB de producción
+→ al día; `curl .../usuarios` → **404** "Cannot GET" mientras `curl
+.../clientes` → 401 y `curl .../torneos` → 200 (rutas existentes). Un 404
+(no 401) significa que el controller ni existe en el binario desplegado,
+aunque el commit `fc701a8` (módulo de usuarios) ya estaba en `main` desde
+hace rato y el código local es correcto.
+
+- **Causa raíz**: `package-lock.json` tenía una copia anidada de `rxjs`
+  desincronizada (`apps/api/node_modules/rxjs@7.8.1` vs
+  `node_modules/rxjs@7.8.2` en la raíz) — el mismo bug ya diagnosticado
+  al crear `ActividadInterceptor` esa sesión, pero el fix de entonces
+  (`rm -rf apps/api/node_modules/rxjs` a mano) nunca tocó el lockfile. El
+  `Dockerfile` de `apps/api` hace `npm ci` (fresco, honra el lockfile al
+  pie de la letra) + `nest build` (tsc real, sin `swc`) — cada deploy de
+  Render desde `fc701a8` recreaba la copia duplicada y `tsc` volvía a
+  fallar con la pared de errores de tipos incompatibles, tumbando el
+  build de Docker. Render se quedó sirviendo el último deploy exitoso
+  anterior (de antes del módulo de usuarios) — la migración de DB sí
+  se había aplicado por separado (`migrate deploy` manual), quedando
+  código y esquema desincronizados.
+- **Fix**: override de `rxjs` en `package.json` raíz (mismo patrón ya
+  usado para `postcss`/`@nestjs/*`/`uuid`) + reinstalación limpia real
+  (`node_modules` + `package-lock.json` borrados, no solo una carpeta)
+  para que el lockfile regenerado quede con una sola copia de `rxjs`.
+- Verificado desde cero (no reutilizando estado ya parchado): `tsc
+  --noEmit`, lint, 263/263 tests, y `npm run build -w apps/api` (el mismo
+  paso que corre el Dockerfile) todos limpios tras el reinstall completo;
+  build de `apps/web` 30/30 rutas también limpio.
+- Pusheado (`1ec62b1`); verificación en vivo contra
+  `pro-futbol-prueba.onrender.com/usuarios` (debe pasar de 404 a 401)
+  pendiente de que termine el redeploy de Render.
+
 ## Resuelto (2026-12-15, recibo de caja con layout exacto de papelería del cliente)
 
 Pedido: el recibo impreso (cobro cancha / venta tienda / cobro en pagos /
@@ -1467,6 +1502,7 @@ verificación en browser.
 
 | Torneo FINALIZADO queda de solo lectura | `TorneosService.asegurarEditable` nuevo, llamado desde cancelar equipo/generar fixture/capturar resultado/registrar jugador/crear reporte/apelaciones; `cambiarEstado` ya no deja mover un torneo FINALIZADO a otro estado; front oculta formularios de edición cuando el torneo está finalizado | ✅ resuelto (2026-12-15, commit `fa4b397`): 263/263 tests API, build web 30/30 rutas, verificado en vivo contra la API local (fixture/estado dan 400 tras finalizar) |
 
+| Incidente: /admin/usuarios 404 en producción (rxjs duplicado) | `package-lock.json` tenía `apps/api/node_modules/rxjs@7.8.1` duplicado del `7.8.2` raíz; `npm ci` fresco en el Dockerfile lo recreaba y `tsc` fallaba el build de Render desde `fc701a8`, dejando el módulo de usuarios nunca desplegado pese a estar en `main` y con la migración ya aplicada | ✅ resuelto (2026-12-16, commit `1ec62b1`): override de `rxjs` + reinstalación limpia, tsc/lint/263 tests/build todos verificados desde cero; verificación en vivo pendiente del redeploy de Render |
 | Recibo de caja con layout exacto de papelería del cliente | Nuevo `ReciboCajaImprimible` (logo+No., NOMBRE CLIENTE/FECHA, tabla DETALLE/MONTO, FORMA DE PAGO/SALDO PENDIENTE/ABONOS, Recibido por/MONTO) reemplaza `ReciboImprimible` solo en los 4 recibos de una sola transacción (cobro cancha/venta tienda/cobro en pagos/mensualidad academia); reportes de listado y PDFs agregados con Excel quedan sin cambios | ✅ resuelto (2026-12-15): tsc+lint limpios, build web 30/30 rutas |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).
