@@ -5,7 +5,7 @@ import { EstadoVenta, GatewayPago, ProductoCategoria, type ProductoDTO, type Ven
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { api, ApiError } from '../../../../lib/api-client';
 import { hoyISO } from '../../../../lib/fechas';
-import ReciboImprimible from '../../../../components/ReciboImprimible';
+import ReciboCajaImprimible from '../../../../components/ReciboCajaImprimible';
 import TelefonoInput from '../../../../components/TelefonoInput';
 
 const ETIQUETA_CATEGORIA: Record<ProductoCategoria, string> = {
@@ -580,9 +580,9 @@ export default function ProductosPage() {
 
     {recibo && (
         <>
-          <ReciboImprimible
+          <ReciboCajaImprimible
             titulo="Recibo de venta"
-            subtitulo={recibo.cliente?.nombre}
+            cliente={{ nombre: recibo.cliente?.nombre ?? undefined, telefono: recibo.cliente?.telefono ?? undefined }}
             numeroRecibo={recibo.numeroRecibo}
             metodoPago={recibo.gateway === GatewayPago.TARJETA ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}` : 'Efectivo'}
             lineas={recibo.items.map((i) => ({

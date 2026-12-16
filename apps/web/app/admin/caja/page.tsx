@@ -6,7 +6,7 @@ import { api, ApiError, type PagoDetalle } from '../../../lib/api-client';
 import { hoyISO } from '../../../lib/fechas';
 import ConfirmarModal from '../../../components/ConfirmarModal';
 import DateStepper from '../../../components/DateStepper';
-import ReciboImprimible from '../../../components/ReciboImprimible';
+import ReciboCajaImprimible from '../../../components/ReciboCajaImprimible';
 import CobrarSaldoModal from '../../../components/CobrarSaldoModal';
 import ClimaModal from '../../../components/ClimaModal';
 import TelefonoInput from '../../../components/TelefonoInput';
@@ -589,7 +589,7 @@ export default function CajaPage() {
 
     {recibo && (
         <>
-          <ReciboImprimible
+          <ReciboCajaImprimible
             titulo="Recibo de cobro — Cancha"
             subtitulo={`${recibo.canchaNombre ?? ''} · ${recibo.fecha?.slice(0, 10) ?? fecha} ${recibo.horaInicio ?? ''}`}
             cliente={{ nombre: recibo.clienteNombre ?? undefined, telefono: recibo.clienteTelefono ?? undefined }}

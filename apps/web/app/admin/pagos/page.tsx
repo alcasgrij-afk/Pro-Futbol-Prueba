@@ -5,6 +5,7 @@ import { GastoCategoria, GatewayPago, type GastoDTO, type ResumenGastosDTO } fro
 import { api, ApiError, type PagoDetalle, type PagoLedgerItem } from '../../../lib/api-client';
 import { aISO, hoyISO } from '../../../lib/fechas';
 import ReciboImprimible from '../../../components/ReciboImprimible';
+import ReciboCajaImprimible from '../../../components/ReciboCajaImprimible';
 import NuevoCobroModal from '../../../components/NuevoCobroModal';
 import CatalogosCobroTab from '../../../components/CatalogosCobroTab';
 
@@ -170,7 +171,7 @@ function PagosTab() {
 
       {recibo && (
         <>
-          <ReciboImprimible
+          <ReciboCajaImprimible
             titulo="Recibo de cobro"
             subtitulo={recibo.descripcion ?? undefined}
             cliente={recibo.clienteNombre ? { nombre: recibo.clienteNombre } : undefined}

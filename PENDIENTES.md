@@ -9,6 +9,34 @@ para que el equipo decida qué atacar y cuándo.
 > en `.claude/settings.json`) — no dejarlo acumular drift como pasó entre
 > 2026-09-24 y 2026-10-27 (11 commits de features/infra sin registrar aquí).
 
+## Resuelto (2026-12-15, recibo de caja con layout exacto de papelería del cliente)
+
+Pedido: el recibo impreso (cobro cancha / venta tienda / cobro en pagos /
+mensualidad academia) debe verse exactamente como la receta de papel
+actual del negocio (`RECIBO DE CAJA`: logo+No., caja NOMBRE CLIENTE/FECHA,
+tabla DETALLE/MONTO, fila FORMA DE PAGO/SALDO PENDIENTE/ABONOS, pie
+Recibido por/MONTO) — mismos datos de siempre, layout nuevo. Confirmado
+con el usuario que el alcance es solo recibos de una sola transacción,
+no los reportes de listado por rango de fechas ni los PDFs agregados
+(Ingresos/Morosidad/Gastos/Cierre, pareados con Excel) — esos quedan
+intactos.
+
+- **Nuevo `apps/web/components/ReciboCajaImprimible.tsx`** — no se tocó
+  `ReciboImprimible.tsx` (sigue usándose tal cual en "Reporte de
+  pagos"/"Reporte de gastos" de `/admin/pagos`, sin cambios).
+- Swap de componente en los 4 call-sites de una sola transacción:
+  `admin/caja` (cobro cancha), `admin/caja/productos` (venta tienda,
+  también corrige un bug menor: el nombre del cliente iba a `subtitulo`
+  en vez de a `cliente`), `admin/pagos` (recibo de cobro), `admin/academia/mensualidades`
+  (ahora pasa `cliente` con el nombre del alumno, que el backend ya
+  devolvía en `PagoDetalle.clienteNombre` pero no se usaba en pantalla).
+- "Recibido por" se llena con el usuario logueado (`obtenerUsuario()`,
+  ya existente); SALDO PENDIENTE/ABONOS quedan como etiquetas vacías (el
+  sistema no tiene pagos parciales, igual que en el papel cuando el
+  cobro es completo).
+- `npx tsc --noEmit` y lint limpios, `npm run build -w apps/web` 30/30
+  rutas.
+
 ## Resuelto (2026-12-15, torneo FINALIZADO queda de solo lectura)
 
 Pedido: una vez que un torneo pasa a estado FINALIZADO, que no se pueda
@@ -1438,5 +1466,7 @@ verificación en browser.
 | Panel /admin/usuarios: activar/desactivar, horario por día, auditoría | Módulo nuevo `usuarios` (ADMIN-only): crear cuenta (password temporal, una sola vez), activar/desactivar (mata sesión viva al toque), horario de acceso por día de semana (cruza medianoche soportado), auto-bloqueo bloqueado (admin no puede tocar su propia cuenta); `RegistroActividad` + interceptor global audita toda escritura de cualquier usuario; bug de monorepo encontrado y corregido (rxjs duplicado en `apps/api/node_modules`) | ✅ resuelto (2026-12-15, commit `fc701a8`): 259/259 tests API, build web 30/30 rutas, verificado en vivo (crear/loguear/desactivar/401 inmediato/auto-bloqueo/bitácora, todo probado contra la API local real) |
 
 | Torneo FINALIZADO queda de solo lectura | `TorneosService.asegurarEditable` nuevo, llamado desde cancelar equipo/generar fixture/capturar resultado/registrar jugador/crear reporte/apelaciones; `cambiarEstado` ya no deja mover un torneo FINALIZADO a otro estado; front oculta formularios de edición cuando el torneo está finalizado | ✅ resuelto (2026-12-15, commit `fa4b397`): 263/263 tests API, build web 30/30 rutas, verificado en vivo contra la API local (fixture/estado dan 400 tras finalizar) |
+
+| Recibo de caja con layout exacto de papelería del cliente | Nuevo `ReciboCajaImprimible` (logo+No., NOMBRE CLIENTE/FECHA, tabla DETALLE/MONTO, FORMA DE PAGO/SALDO PENDIENTE/ABONOS, Recibido por/MONTO) reemplaza `ReciboImprimible` solo en los 4 recibos de una sola transacción (cobro cancha/venta tienda/cobro en pagos/mensualidad academia); reportes de listado y PDFs agregados con Excel quedan sin cambios | ✅ resuelto (2026-12-15): tsc+lint limpios, build web 30/30 rutas |
 
 * \* Dependabot **version updates** activado vía `.github/dependabot.yml` (PRs semanales). Las **alertas de seguridad** se activan manualmente en GitHub → Settings → Code security → Dependabot → Enable (no se puede desde CLI).

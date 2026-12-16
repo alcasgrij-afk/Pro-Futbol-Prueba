@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { AcademiaMensualidadDTO, GatewayPago } from '@profutbol/shared-types';
 import { ApiError, api, type PagoDetalle } from '../../../../lib/api-client';
 import Skeleton from '../../../../components/Skeleton';
-import ReciboImprimible from '../../../../components/ReciboImprimible';
+import ReciboCajaImprimible from '../../../../components/ReciboCajaImprimible';
 
 export default function MensualidadesPage() {
   const ahora = new Date();
@@ -129,9 +129,10 @@ export default function MensualidadesPage() {
 
     {recibo && (
       <>
-        <ReciboImprimible
+        <ReciboCajaImprimible
           titulo="Recibo de cobro — Mensualidad academia"
           subtitulo={recibo.descripcion ?? undefined}
+          cliente={{ nombre: recibo.clienteNombre ?? undefined }}
           metodoPago={
             recibo.gateway === GatewayPago.TARJETA
               ? `Tarjeta · autorización ${recibo.codigoAutorizacion ?? ''}`
